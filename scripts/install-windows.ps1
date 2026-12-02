@@ -173,7 +173,7 @@ if (-not (Test-Path (Join-Path $Site 'wp-config.php'))) {
 }
 wp core is-installed 2>$null
 if ($LASTEXITCODE -ne 0) {
-    wp-must core install "--url=$Url" "--title=$(Cfg 'SITE_TITLE' 'Nhôm Định Hình')" `
+    wp-must core install "--url=$Url" "--title=$(Cfg 'SITE_TITLE' 'V3DP - Nhôm Định Hình')" `
         "--admin_user=$(Cfg 'ADMIN_USER' 'admin')" "--admin_password=$(Cfg 'ADMIN_PASSWORD')" `
         "--admin_email=$(Cfg 'ADMIN_EMAIL' 'admin@example.com')" --skip-email
 }

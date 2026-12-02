@@ -3,7 +3,7 @@
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
  * Version:     1.0.1
- * Author:      Nhôm Định Hình
+ * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
  * Requires PHP: 7.4
