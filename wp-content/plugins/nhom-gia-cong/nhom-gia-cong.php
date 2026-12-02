@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.2.0
+ * Version:     1.2.2
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.2.0' );
+define( 'NDH_VERSION', '1.2.2' );
 
 final class NDH_Gia_Cong {
 
@@ -21,7 +21,7 @@ final class NDH_Gia_Cong {
 	/** Số loại thanh tối đa trong một lần thêm vào giỏ. */
 	const MAX_BARS = 50;
 	/** Số mặt khoan: lỗ khoan xuyên suốt thanh; "2 mặt" = khoan thêm theo hướng vuông góc, tính như 2 lỗ. */
-	const FACES = array( 1 => '1 mặt', 2 => '2 mặt (×2 phí)' );
+	const FACES = array( 1 => '1 mặt', 2 => '2 mặt' );
 
 	/** Thông số kỹ thuật hiển thị (meta `_ndh_{key}`). */
 	const SPECS = array(
@@ -119,6 +119,18 @@ final class NDH_Gia_Cong {
 		return (float) ( ceil( array_sum( $parts ) / 100 ) * 100 );
 	}
 
+	/**
+	 * Nhãn đường kính khoan. "6" → "Ø6 mm"; "6+8" → lỗ Ø6 xuyên tâm + Ø8 trên cạnh cài
+	 * (khoét rộng vách ngoài để đưa đầu bulong / lục giác vào).
+	 */
+	public static function dia_label( $d ) {
+		$d = trim( (string) $d );
+		if ( preg_match( '/^([\d.,]+)\s*\+\s*([\d.,]+)$/', $d, $m ) ) {
+			return "Ø{$m[1]} xuyên tâm + Ø{$m[2]} trên cạnh cài";
+		}
+		return "Ø{$d} mm";
+	}
+
 	/** Số lỗ tính phí: lỗ khoan 2 mặt tính là 2 lỗ. */
 	public static function drill_count( array $spec ) {
 		$n = 0;
@@ -141,7 +153,7 @@ final class NDH_Gia_Cong {
 			'_ndh_min_len'     => array( 'Chiều dài tối thiểu (mm)', '20' ),
 			'_ndh_max_len'     => array( 'Chiều dài tối đa (mm)', '6000' ),
 			'_ndh_drill_fee'   => array( 'Phí khoan (₫/lỗ)', '3000' ),
-			'_ndh_drill_sizes' => array( 'Đường kính khoan (mm, cách nhau dấu phẩy)', '5, 7' ),
+			'_ndh_drill_sizes' => array( 'Đường kính khoan (mm, cách nhau dấu phẩy; "6+8" = Ø6 xuyên tâm + Ø8 trên cạnh cài)', '6, 6+8' ),
 			'_ndh_tap_fee'     => array( 'Phí taro (₫/đầu)', '5000' ),
 			'_ndh_tap_sizes'   => array( 'Cỡ ren taro (cách nhau dấu phẩy, để trống nếu không taro được)', 'M5' ),
 		);
@@ -332,7 +344,7 @@ final class NDH_Gia_Cong {
 			<label><span>Đường kính</span>
 				<select name="<?php echo esc_attr( $name ); ?>[dia]">
 					<?php foreach ( $cfg['drill_sizes'] as $d ) : ?>
-						<option value="<?php echo esc_attr( $d ); ?>" <?php selected( (string) $h['dia'], (string) $d ); ?>>Ø<?php echo esc_html( $d ); ?></option>
+						<option value="<?php echo esc_attr( $d ); ?>" <?php selected( (string) $h['dia'], (string) $d ); ?>><?php echo esc_html( self::dia_label( $d ) ); ?></option>
 					<?php endforeach; ?>
 				</select>
 			</label>
@@ -538,7 +550,7 @@ final class NDH_Gia_Cong {
 		if ( $spec['holes'] ) {
 			$holes = array();
 			foreach ( $spec['holes'] as $h ) {
-				$holes[] = sprintf( '%s mm (Ø%s, %d mặt)', $fmt( $h['pos'] ), $h['dia'], $h['face'] );
+				$holes[] = sprintf( '%s mm (%s, %d mặt)', $fmt( $h['pos'] ), self::dia_label( $h['dia'] ), $h['face'] );
 			}
 			$n = self::drill_count( $spec );
 			$out['Khoan lỗ'] = count( $holes ) . ' vị trí' . ( $n !== count( $holes ) ? " ({$n} lỗ)" : '' ) . ': ' . implode( '; ', $holes );

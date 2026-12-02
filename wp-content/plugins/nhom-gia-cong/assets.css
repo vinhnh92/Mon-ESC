@@ -58,8 +58,12 @@
 .ndh-svg-len{font:600 11px sans-serif;fill:#475569}
 
 .ndh-holes__list{display:grid;gap:.5rem}
-.ndh-hole{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:.5rem;align-items:end;padding:.5rem;background:#fff;border:1px solid #e2e8f0;border-radius:8px}
+.ndh-hole{display:grid;grid-template-columns:1fr 1fr auto;grid-template-areas:"pos face rm" "dia dia dia";gap:.5rem;align-items:end;padding:.5rem;background:#fff;border:1px solid #e2e8f0;border-radius:8px}
 .ndh-hole label{display:grid;gap:.15rem;font-size:.78rem;color:#64748b;font-weight:600}
+.ndh-hole label:nth-child(1){grid-area:pos}
+.ndh-hole label:nth-child(2){grid-area:dia}
+.ndh-hole label:nth-child(3){grid-area:face}
+.ndh-hole__remove{grid-area:rm}
 .ndh-hole input,.ndh-hole select{padding:.45rem .5rem !important}
 .ndh-hole input.is-invalid{border-color:#dc2626;background:#fef2f2}
 .ndh-hole__remove{width:34px;height:34px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;font-size:1.2rem;line-height:1;cursor:pointer;color:#64748b}
@@ -92,8 +96,6 @@
 .ndh-float__call{background:#16a34a}
 
 @media (max-width:600px){
-	.ndh-hole{grid-template-columns:1fr 1fr auto}
-	.ndh-hole label:first-child{grid-column:1/-1}
 	.ndh-taps__grid{grid-template-columns:1fr}
 	.ndh-bar-card__row{grid-template-columns:1fr 90px}
 }
