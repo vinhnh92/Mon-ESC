@@ -362,8 +362,14 @@ $add_menu = static function ( $name, $location, $items ) {
 		return;
 	}
 	$menu_id = wp_create_nav_menu( $name );
+	$pos     = 0;
 	foreach ( $items as $item ) {
-		wp_update_nav_menu_item( $menu_id, 0, array_merge( array( 'menu-item-status' => 'publish' ), $item ) );
+		$children = isset( $item['_children'] ) ? $item['_children'] : array();
+		unset( $item['_children'] );
+		$parent = wp_update_nav_menu_item( $menu_id, 0, array_merge( array( 'menu-item-status' => 'publish', 'menu-item-position' => ++$pos ), $item ) );
+		foreach ( $children as $child ) {
+			wp_update_nav_menu_item( $menu_id, 0, array_merge( array( 'menu-item-status' => 'publish', 'menu-item-position' => ++$pos, 'menu-item-parent-id' => $parent ), $child ) );
+		}
 	}
 	$locations              = get_theme_mod( 'nav_menu_locations', array() );
 	$locations[ $location ] = $menu_id;
@@ -376,12 +382,20 @@ $page_item = static function ( $id ) {
 	return array( 'menu-item-type' => 'post_type', 'menu-item-object' => 'page', 'menu-item-object-id' => $id );
 };
 
+// "Sản phẩm" là menu sổ xuống chứa các danh mục.
 $add_menu( 'Menu chính', 'primary', array(
-	$cat_item( 'nhom-dinh-hinh' ),
-	$cat_item( 'ke-goc' ),
-	$cat_item( 'oc-bulong' ),
-	$cat_item( 'ban-le-tay-nam' ),
-	$cat_item( 'chan-banh-xe' ),
+	array(
+		'menu-item-type'  => 'custom',
+		'menu-item-title' => 'Sản phẩm',
+		'menu-item-url'   => wc_get_page_permalink( 'shop' ),
+		'_children'       => array(
+			$cat_item( 'nhom-dinh-hinh' ),
+			$cat_item( 'ke-goc' ),
+			$cat_item( 'oc-bulong' ),
+			$cat_item( 'ban-le-tay-nam' ),
+			$cat_item( 'chan-banh-xe' ),
+		),
+	),
 	$page_item( $page_ids['huong-dan-dat-hang'] ),
 	$page_item( $page_ids['lien-he'] ),
 ) );
