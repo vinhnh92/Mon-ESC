@@ -145,6 +145,19 @@ function wp-must {
     wp @args
     if ($LASTEXITCODE -ne 0) { Fail "Lệnh WP-CLI thất bại: wp $($args -join ' ')" }
 }
+# Kích hoạt plugin và KIỂM TRA LẠI. Ngay sau lần kích hoạt WooCommerce đầu tiên, WooCommerce chạy
+# cài đặt nền và lệnh WP-CLI kế tiếp có thể thoát im lặng (mã 0) mà không kích hoạt gì — nên không
+# thể chỉ tin vào $LASTEXITCODE.
+function Enable-Plugin($slug) {
+    for ($i = 1; $i -le 3; $i++) {
+        wp plugin is-active $slug 2>$null
+        if ($LASTEXITCODE -eq 0) { Info "Plugin đang bật: $slug"; return }
+        wp plugin activate $slug
+    }
+    wp plugin is-active $slug 2>$null
+    if ($LASTEXITCODE -ne 0) { Fail "Không kích hoạt được plugin '$slug'. Vào /wp-admin → Plugin để bật thủ công rồi chạy lại." }
+    Info "Plugin đang bật: $slug"
+}
 
 # ------------------------------------------------------------------ WordPress
 
@@ -181,9 +194,9 @@ foreach ($item in @('themes/nhom-dinh-hinh', 'plugins/nhom-gia-cong')) {
 Step 'Cài WooCommerce'
 wp plugin is-installed woocommerce
 if ($LASTEXITCODE -ne 0) { wp-must plugin install woocommerce }
-wp-must plugin activate woocommerce
+Enable-Plugin woocommerce
 wp language plugin install woocommerce vi 2>$null | Out-Null
-wp-must plugin activate nhom-gia-cong
+Enable-Plugin nhom-gia-cong
 wp plugin delete hello akismet 2>$null | Out-Null
 
 Step 'Kích hoạt giao diện'
