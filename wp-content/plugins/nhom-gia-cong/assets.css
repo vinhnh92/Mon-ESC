@@ -9,8 +9,43 @@
 .ndh-input-unit input{border-radius:8px 0 0 8px !important;font-size:1.1rem;font-weight:700}
 .ndh-input-unit span{display:grid;place-items:center;padding:0 .8rem;border:1px solid #cbd5e1;border-left:0;border-radius:0 8px 8px 0;background:#fff;color:#64748b}
 
-.ndh-bar{background:#fff;border:1px dashed #cbd5e1;border-radius:10px;padding:.25rem .5rem}
-.ndh-bar__svg{display:block;width:100%;height:auto;max-height:110px}
+.ndh-diagram{background:#fff;border:1px dashed #cbd5e1;border-radius:10px;padding:.25rem .5rem}
+.ndh-diagram__svg{display:block;width:100%;height:auto;max-height:110px}
+
+/* Nhiều bảng — mỗi bảng một loại thanh */
+.ndh-config [hidden]{display:none !important}
+.ndh-config__intro{margin:0;font-size:.88rem;color:#475569}
+.ndh-bars{display:grid;gap:.75rem}
+.ndh-bar-card{border:1px solid #cbd5e1;border-radius:10px;background:#fff;overflow:hidden;scroll-margin-top:170px}
+.ndh-bar-card.has-error{border-color:#fca5a5}
+.ndh-bar-card__head{display:flex;align-items:center;gap:.4rem;padding:.5rem .6rem;background:#f1f5f9;border-bottom:1px solid #e2e8f0}
+.ndh-bar-card.is-collapsed .ndh-bar-card__head{border-bottom:0}
+.ndh-bar-card__toggle{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5rem;padding:.2rem;border:0;background:none;text-align:left;cursor:pointer;color:#0f172a;font:inherit}
+.ndh-bar-card__chev{width:.55rem;height:.55rem;border-right:2px solid #64748b;border-bottom:2px solid #64748b;transform:rotate(45deg) translate(-2px,-2px);flex:none;transition:transform .15s}
+.ndh-bar-card.is-collapsed .ndh-bar-card__chev{transform:rotate(-45deg)}
+.ndh-bar-card__title{font-weight:800;white-space:nowrap}
+.ndh-bar-card__brief{flex-basis:100%;padding-left:1.05rem;font-size:.82rem;color:#64748b}
+.ndh-bar-card__price{font-size:.92rem;color:#0b63ce;white-space:nowrap}
+.ndh-bar-card__copy,.ndh-bar-card__remove{flex:none;width:32px;height:32px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;cursor:pointer;font-size:1rem;line-height:1}
+.ndh-bar-card__copy:hover{background:#eff6ff;color:#0b63ce;border-color:#bfdbfe}
+.ndh-bar-card__remove:hover{background:#fee2e2;color:#dc2626;border-color:#fecaca}
+.ndh-bar-card__body{display:grid;gap:1rem;padding:.9rem}
+.ndh-bar-card__row{display:grid;grid-template-columns:1fr 110px;gap:.75rem;align-items:start}
+.ndh-qty{max-width:110px;font-size:1.1rem !important;font-weight:700}
+.ndh-len.is-invalid{border-color:#dc2626;background:#fef2f2}
+.ndh-add-bar{justify-self:start;padding:.6rem 1.1rem;border:2px dashed #0b63ce;border-radius:10px;background:#fff;color:#0b63ce;font:700 .95rem/1.2 inherit;cursor:pointer}
+.ndh-add-bar:hover{background:#eff6ff}
+.ndh-set{display:grid;gap:.3rem;padding:.75rem .9rem;border-radius:10px;background:#0f172a;color:#e2e8f0}
+.ndh-set__rows div{display:flex;justify-content:space-between;gap:1rem;font-size:.88rem;color:#cbd5e1}
+.ndh-set__total{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;border-top:1px solid #334155;padding-top:.4rem;margin-top:.2rem}
+.ndh-set__total span{font-weight:700}
+.ndh-set__total small{display:block;font-weight:500;color:#94a3b8;font-size:.82rem}
+.ndh-set__sum{font-size:1.3rem;color:#fbbf24;white-space:nowrap}
+.ndh-set__error{margin:.3rem 0 0;padding:.5rem .7rem;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:.88rem}
+/* Số lượng mặc định của WooCommerce không dùng — mỗi bảng có ô "Số thanh" riêng. */
+.woocommerce div.product form.cart.ndh-form .quantity,
+.woocommerce div.product form.cart:has(.ndh-config) .quantity{display:none}
+.woocommerce div.product form.cart.ndh-form .single_add_to_cart_button{width:100%}
 .ndh-svg-bar{fill:#cbd5e1;stroke:#64748b;stroke-width:1.2}
 .ndh-svg-slot{stroke:#94a3b8;stroke-width:6;stroke-linecap:butt}
 .ndh-svg-end{font:700 14px sans-serif;fill:#0f172a}
@@ -59,6 +94,7 @@
 	.ndh-hole{grid-template-columns:1fr 1fr auto}
 	.ndh-hole label:first-child{grid-column:1/-1}
 	.ndh-taps__grid{grid-template-columns:1fr}
+	.ndh-bar-card__row{grid-template-columns:1fr 90px}
 }
 .ndh-grand{text-align:right;font-weight:700;color:#0f172a;font-size:.95rem}
 .ndh-grand:empty{display:none}

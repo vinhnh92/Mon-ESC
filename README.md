@@ -7,6 +7,7 @@ Cài thẳng lên Windows bằng XAMPP hoặc Laragon — **không cần Docker*
 
 **Đặt gia công ngay trên trang sản phẩm**
 - Khách nhập **chiều dài (mm)**, thêm **lỗ khoan** (vị trí tính từ đầu A, đường kính, mặt 1–4), chọn **taro ren đầu A / đầu B**, ghi chú.
+- **Nhiều bảng thông số cho cả bộ khung**: mỗi bảng là một loại thanh với **số thanh** riêng. Nút **+ Thêm thanh khác**, **nhân bản** (⧉), **xoá** (×), bấm đầu bảng để **thu gọn / mở**. Khung tối bên dưới cộng **tổng cả bộ**; bấm **Thêm vào giỏ hàng** một lần là cả bộ vào giỏ (mỗi loại thanh một dòng). Thanh nào sai sẽ tự mở ra và báo lỗi trước khi gửi.
 - Nút **Chia đều…** chia nhanh nhiều lỗ cách đều.
 - **Sơ đồ thanh nhôm** vẽ trực tiếp vị trí lỗ và đầu taro; báo đỏ lỗ đặt sai.
 - **Giá tự tính** và hiện ngay:

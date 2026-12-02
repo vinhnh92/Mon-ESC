@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.0.1
+ * Version:     1.1.1
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,13 +11,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.0.1' );
+define( 'NDH_VERSION', '1.1.1' );
 
 final class NDH_Gia_Cong {
 
 	/** Khoảng cách tối thiểu từ tâm lỗ khoan tới đầu thanh (mm). */
 	const EDGE_MIN = 5;
 	const MAX_HOLES = 30;
+	/** Số loại thanh tối đa trong một lần thêm vào giỏ. */
+	const MAX_BARS = 50;
 	const FACES = array( 1 => 'Mặt 1', 2 => 'Mặt 2', 3 => 'Mặt 3', 4 => 'Mặt 4' );
 
 	/** Thông số kỹ thuật hiển thị (meta `_ndh_{key}`). */
@@ -28,6 +30,15 @@ final class NDH_Gia_Cong {
 		'weight'      => 'Trọng lượng (kg/m)',
 		'finish'      => 'Bề mặt',
 	);
+
+	/** Bộ thanh đã kiểm tra hợp lệ, chờ thêm vào giỏ: array( 'product' => id, 'bars' => [...] ). */
+	private static $pending = null;
+	/** Đang tự thêm các thanh 2..n (bỏ qua các filter dành cho thanh đầu). */
+	private static $adding = false;
+	/** Thống kê bộ vừa thêm, dùng cho thông báo: array( 'types' => n, 'pieces' => m ). */
+	private static $added_set = null;
+	/** Đã thêm bộ thành công trong request này — trang sản phẩm hiện lại bảng trống, tránh bấm thêm trùng. */
+	private static $set_added = false;
 
 	public static function init() {
 		if ( ! class_exists( 'WooCommerce' ) ) {
@@ -48,6 +59,9 @@ final class NDH_Gia_Cong {
 		// Giỏ hàng & đơn hàng.
 		add_filter( 'woocommerce_add_to_cart_validation', array( __CLASS__, 'validate' ), 10, 3 );
 		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'cart_item_data' ), 10, 2 );
+		add_filter( 'woocommerce_add_to_cart_quantity', array( __CLASS__, 'first_bar_qty' ), 10, 2 );
+		add_action( 'woocommerce_add_to_cart', array( __CLASS__, 'add_remaining_bars' ), 10, 2 );
+		add_filter( 'wc_add_to_cart_message_html', array( __CLASS__, 'added_message' ), 10, 2 );
 		add_action( 'woocommerce_before_calculate_totals', array( __CLASS__, 'apply_prices' ), 20 );
 		add_filter( 'woocommerce_get_item_data', array( __CLASS__, 'display_item_data' ), 10, 2 );
 		add_action( 'woocommerce_checkout_create_order_line_item', array( __CLASS__, 'order_item_meta' ), 10, 3 );
@@ -185,87 +199,138 @@ final class NDH_Gia_Cong {
 			return;
 		}
 		$cfg = self::config( $product );
-		// Giữ lại giá trị khách đã nhập nếu thêm vào giỏ bị lỗi.
-		$old = self::read_request();
+		// Giữ lại các thanh khách đã nhập nếu thêm vào giỏ bị lỗi; thêm thành công thì bắt đầu bảng mới.
+		$bars = self::$set_added ? array() : self::read_request();
+		if ( ! $bars ) {
+			$bars = array( self::empty_bar() );
+		}
 		?>
 		<div class="ndh-config" data-config="<?php echo esc_attr( wp_json_encode( $cfg ) ); ?>">
-			<div class="ndh-field">
-				<label for="ndh_len">Chiều dài cắt (mm) <abbr class="required" title="bắt buộc">*</abbr></label>
-				<div class="ndh-input-unit">
-					<input type="number" id="ndh_len" name="ndh_len" inputmode="decimal" step="0.5"
-						min="<?php echo esc_attr( $cfg['min_len'] ); ?>" max="<?php echo esc_attr( $cfg['max_len'] ); ?>"
-						value="<?php echo esc_attr( $old['len'] ? $old['len'] : '' ); ?>" placeholder="VD: 1250" required>
-					<span>mm</span>
-				</div>
-				<small>Từ <?php echo esc_html( number_format_i18n( $cfg['min_len'] ) ); ?> đến <?php echo esc_html( number_format_i18n( $cfg['max_len'] ) ); ?> mm. Dung sai cắt ±0,5 mm.</small>
+			<p class="ndh-config__intro">Mỗi bảng là <strong>một loại thanh</strong> (chiều dài, lỗ khoan, taro riêng). Thêm đủ các loại thanh cho cả bộ khung, rồi bấm <strong>Thêm vào giỏ hàng</strong> một lần.</p>
+			<div class="ndh-bars">
+				<?php foreach ( array_values( $bars ) as $i => $bar ) : ?>
+					<?php self::bar_card( $cfg, $i, $bar ); ?>
+				<?php endforeach; ?>
 			</div>
-
-			<div class="ndh-bar" aria-hidden="true"><svg class="ndh-bar__svg" viewBox="0 0 600 90" preserveAspectRatio="xMidYMid meet"></svg></div>
-
+			<template class="ndh-bar-tpl"><?php self::bar_card( $cfg, '__b__', self::empty_bar() ); ?></template>
 			<?php if ( $cfg['drill_sizes'] ) : ?>
-				<fieldset class="ndh-field ndh-holes">
-					<legend>Khoan lỗ <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['drill_fee'] ) ); ?>/lỗ</span></legend>
-					<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Mặt 1–4 theo chiều kim đồng hồ khi nhìn từ đầu A.</small>
-					<div class="ndh-holes__list">
-						<?php foreach ( $old['holes'] as $i => $h ) : ?>
-							<?php self::hole_row( $cfg, $i, $h ); ?>
-						<?php endforeach; ?>
-					</div>
-					<template class="ndh-hole-tpl"><?php self::hole_row( $cfg, '__i__', array( 'pos' => '', 'dia' => $cfg['drill_sizes'][0], 'face' => 1 ) ); ?></template>
-					<div class="ndh-holes__actions">
-						<button type="button" class="ndh-add-hole">+ Thêm lỗ</button>
-						<button type="button" class="ndh-add-even" title="Chia đều các lỗ trên chiều dài thanh">Chia đều…</button>
-					</div>
-				</fieldset>
+				<template class="ndh-hole-tpl"><?php self::hole_row( $cfg, '__b__', '__i__', array( 'pos' => '', 'dia' => $cfg['drill_sizes'][0], 'face' => 1 ) ); ?></template>
 			<?php endif; ?>
-
-			<?php if ( $cfg['tap_sizes'] ) : ?>
-				<fieldset class="ndh-field ndh-taps">
-					<legend>Taro ren lỗ tâm <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['tap_fee'] ) ); ?>/đầu</span></legend>
-					<div class="ndh-taps__grid">
-						<?php foreach ( array( 'a' => 'Đầu A', 'b' => 'Đầu B' ) as $end => $label ) : ?>
-							<label><?php echo esc_html( $label ); ?>
-								<select name="ndh_tap_<?php echo esc_attr( $end ); ?>" class="ndh-tap">
-									<option value="">Không taro</option>
-									<?php foreach ( $cfg['tap_sizes'] as $size ) : ?>
-										<option value="<?php echo esc_attr( $size ); ?>" <?php selected( $old[ "tap_{$end}" ], $size ); ?>><?php echo esc_html( $size ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							</label>
-						<?php endforeach; ?>
-					</div>
-				</fieldset>
-			<?php endif; ?>
-
-			<div class="ndh-field">
-				<label for="ndh_note">Ghi chú gia công</label>
-				<textarea id="ndh_note" name="ndh_note" rows="2" maxlength="300" placeholder="VD: lỗ khoan xuyên 2 mặt, vát mép đầu thanh…"><?php echo esc_textarea( $old['note'] ); ?></textarea>
-			</div>
-
-			<div class="ndh-summary" aria-live="polite">
-				<div class="ndh-summary__rows"></div>
-				<div class="ndh-summary__total"><span>Giá 1 thanh</span><strong class="ndh-total">—</strong></div>
-				<div class="ndh-grand"></div>
+			<button type="button" class="ndh-add-bar">+ Thêm thanh khác</button>
+			<div class="ndh-set" aria-live="polite">
+				<div class="ndh-set__rows"></div>
+				<div class="ndh-set__total"><span>Tổng cả bộ<small class="ndh-set__pieces"></small></span><strong class="ndh-set__sum">—</strong></div>
+				<p class="ndh-set__error" hidden></p>
 			</div>
 		</div>
 		<?php
 	}
 
-	private static function hole_row( $cfg, $i, $h ) {
+	private static function empty_bar() {
+		return array( 'len' => 0, 'holes' => array(), 'tap_a' => '', 'tap_b' => '', 'note' => '', 'qty' => 1 );
+	}
+
+	/** Một bảng thông số = một loại thanh. $i là chỉ số trong tên trường (hoặc '__b__' trong mẫu). */
+	private static function bar_card( $cfg, $i, $bar ) {
+		$name = "ndh_bars[{$i}]";
+		$id   = "ndh_{$i}";
+		?>
+		<section class="ndh-bar-card">
+			<div class="ndh-bar-card__head">
+				<button type="button" class="ndh-bar-card__toggle" aria-expanded="true" title="Thu gọn / mở bảng">
+					<span class="ndh-bar-card__chev" aria-hidden="true"></span>
+					<span class="ndh-bar-card__title">Thanh <span class="ndh-bar-card__no"><?php echo is_int( $i ) ? (int) $i + 1 : ''; ?></span></span>
+					<span class="ndh-bar-card__brief"></span>
+				</button>
+				<strong class="ndh-bar-card__price"></strong>
+				<button type="button" class="ndh-bar-card__copy" title="Nhân bản thanh này" aria-label="Nhân bản thanh này">⧉</button>
+				<button type="button" class="ndh-bar-card__remove" title="Xoá thanh này" aria-label="Xoá thanh này">×</button>
+			</div>
+			<div class="ndh-bar-card__body">
+				<div class="ndh-bar-card__row">
+					<div class="ndh-field">
+						<label for="<?php echo esc_attr( $id ); ?>_len">Chiều dài cắt (mm) <abbr class="required" title="bắt buộc">*</abbr></label>
+						<div class="ndh-input-unit">
+							<input type="number" id="<?php echo esc_attr( $id ); ?>_len" class="ndh-len" name="<?php echo esc_attr( $name ); ?>[len]" inputmode="decimal" step="0.5"
+								min="<?php echo esc_attr( $cfg['min_len'] ); ?>" max="<?php echo esc_attr( $cfg['max_len'] ); ?>"
+								value="<?php echo esc_attr( $bar['len'] ? $bar['len'] : '' ); ?>" placeholder="VD: 1250">
+							<span>mm</span>
+						</div>
+						<small>Từ <?php echo esc_html( number_format_i18n( $cfg['min_len'] ) ); ?> đến <?php echo esc_html( number_format_i18n( $cfg['max_len'] ) ); ?> mm. Dung sai ±0,5 mm.</small>
+					</div>
+					<div class="ndh-field ndh-field--qty">
+						<label for="<?php echo esc_attr( $id ); ?>_qty">Số thanh</label>
+						<input type="number" id="<?php echo esc_attr( $id ); ?>_qty" class="ndh-qty" name="<?php echo esc_attr( $name ); ?>[qty]" min="1" max="999" step="1" inputmode="numeric" value="<?php echo esc_attr( $bar['qty'] ); ?>">
+					</div>
+				</div>
+
+				<div class="ndh-diagram" aria-hidden="true"><svg class="ndh-diagram__svg" viewBox="0 0 600 90" preserveAspectRatio="xMidYMid meet"></svg></div>
+
+				<?php if ( $cfg['drill_sizes'] ) : ?>
+					<fieldset class="ndh-field ndh-holes">
+						<legend>Khoan lỗ <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['drill_fee'] ) ); ?>/lỗ</span></legend>
+						<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Mặt 1–4 theo chiều kim đồng hồ khi nhìn từ đầu A.</small>
+						<div class="ndh-holes__list">
+							<?php foreach ( $bar['holes'] as $j => $h ) : ?>
+								<?php self::hole_row( $cfg, $i, $j, $h ); ?>
+							<?php endforeach; ?>
+						</div>
+						<div class="ndh-holes__actions">
+							<button type="button" class="ndh-add-hole">+ Thêm lỗ</button>
+							<button type="button" class="ndh-add-even" title="Chia đều các lỗ trên chiều dài thanh">Chia đều…</button>
+						</div>
+					</fieldset>
+				<?php endif; ?>
+
+				<?php if ( $cfg['tap_sizes'] ) : ?>
+					<fieldset class="ndh-field ndh-taps">
+						<legend>Taro ren lỗ tâm <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['tap_fee'] ) ); ?>/đầu</span></legend>
+						<div class="ndh-taps__grid">
+							<?php foreach ( array( 'a' => 'Đầu A', 'b' => 'Đầu B' ) as $end => $label ) : ?>
+								<label><?php echo esc_html( $label ); ?>
+									<select name="<?php echo esc_attr( "{$name}[tap_{$end}]" ); ?>" class="ndh-tap ndh-tap-<?php echo esc_attr( $end ); ?>">
+										<option value="">Không taro</option>
+										<?php foreach ( $cfg['tap_sizes'] as $size ) : ?>
+											<option value="<?php echo esc_attr( $size ); ?>" <?php selected( $bar[ "tap_{$end}" ], $size ); ?>><?php echo esc_html( $size ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php endif; ?>
+
+				<div class="ndh-field">
+					<label for="<?php echo esc_attr( $id ); ?>_note">Ghi chú gia công</label>
+					<textarea id="<?php echo esc_attr( $id ); ?>_note" class="ndh-note" name="<?php echo esc_attr( $name ); ?>[note]" rows="2" maxlength="300" placeholder="VD: lỗ khoan xuyên 2 mặt, vát mép đầu thanh…"><?php echo esc_textarea( $bar['note'] ); ?></textarea>
+				</div>
+
+				<div class="ndh-summary">
+					<div class="ndh-summary__rows"></div>
+					<div class="ndh-summary__total"><span>Giá 1 thanh</span><strong class="ndh-total">—</strong></div>
+					<div class="ndh-grand"></div>
+				</div>
+			</div>
+		</section>
+		<?php
+	}
+
+	private static function hole_row( $cfg, $b, $i, $h ) {
+		$name = "ndh_bars[{$b}][holes][{$i}]";
 		?>
 		<div class="ndh-hole">
 			<label><span>Vị trí (mm)</span>
-				<input type="number" step="0.5" min="0" name="ndh_holes[<?php echo esc_attr( $i ); ?>][pos]" value="<?php echo esc_attr( $h['pos'] ); ?>" class="ndh-hole__pos" required>
+				<input type="number" step="0.5" min="0" inputmode="decimal" name="<?php echo esc_attr( $name ); ?>[pos]" value="<?php echo esc_attr( $h['pos'] ); ?>" class="ndh-hole__pos">
 			</label>
 			<label><span>Đường kính</span>
-				<select name="ndh_holes[<?php echo esc_attr( $i ); ?>][dia]">
+				<select name="<?php echo esc_attr( $name ); ?>[dia]">
 					<?php foreach ( $cfg['drill_sizes'] as $d ) : ?>
 						<option value="<?php echo esc_attr( $d ); ?>" <?php selected( (string) $h['dia'], (string) $d ); ?>>Ø<?php echo esc_html( $d ); ?></option>
 					<?php endforeach; ?>
 				</select>
 			</label>
 			<label><span>Mặt</span>
-				<select name="ndh_holes[<?php echo esc_attr( $i ); ?>][face]" class="ndh-hole__face">
+				<select name="<?php echo esc_attr( $name ); ?>[face]" class="ndh-hole__face">
 					<?php foreach ( self::FACES as $f => $fl ) : ?>
 						<option value="<?php echo esc_attr( $f ); ?>" <?php selected( (int) $h['face'], $f ); ?>><?php echo esc_html( $fl ); ?></option>
 					<?php endforeach; ?>
@@ -280,12 +345,29 @@ final class NDH_Gia_Cong {
 	 * Giỏ hàng
 	 * ================================================================= */
 
-	/** Đọc dữ liệu khách gửi lên từ form sản phẩm (chưa kiểm tra hợp lệ). */
+	/**
+	 * Đọc các thanh khách gửi lên từ form sản phẩm (chưa kiểm tra hợp lệ).
+	 * Mỗi phần tử: thông số gia công (len, holes, tap_a, tap_b, note) + qty (số thanh).
+	 */
 	private static function read_request() {
 		// phpcs:disable WordPress.Security.NonceVerification -- form thêm vào giỏ của WooCommerce không dùng nonce.
+		if ( ! isset( $_POST['ndh_bars'] ) || ! is_array( $_POST['ndh_bars'] ) ) {
+			return array();
+		}
+		$bars = array();
+		foreach ( wp_unslash( $_POST['ndh_bars'] ) as $raw ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- làm sạch từng trường trong parse_bar().
+			if ( is_array( $raw ) ) {
+				$bars[] = self::parse_bar( $raw );
+			}
+		}
+		// phpcs:enable
+		return $bars;
+	}
+
+	private static function parse_bar( array $raw ) {
 		$holes = array();
-		if ( isset( $_POST['ndh_holes'] ) && is_array( $_POST['ndh_holes'] ) ) {
-			foreach ( wp_unslash( $_POST['ndh_holes'] ) as $h ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- làm sạch từng trường bên dưới.
+		if ( isset( $raw['holes'] ) && is_array( $raw['holes'] ) ) {
+			foreach ( $raw['holes'] as $h ) {
 				if ( ! is_array( $h ) || ! isset( $h['pos'] ) || '' === trim( (string) $h['pos'] ) ) {
 					continue;
 				}
@@ -296,21 +378,26 @@ final class NDH_Gia_Cong {
 				);
 			}
 		}
-		$field = static function ( $key ) {
-			return isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
-		};
-		$spec = array(
-			'len'   => round( (float) str_replace( ',', '.', $field( 'ndh_len' ) ), 1 ),
-			'holes' => $holes,
-			'tap_a' => $field( 'ndh_tap_a' ),
-			'tap_b' => $field( 'ndh_tap_b' ),
-			'note'  => isset( $_POST['ndh_note'] ) ? mb_substr( sanitize_textarea_field( wp_unslash( $_POST['ndh_note'] ) ), 0, 300 ) : '',
-		);
-		// phpcs:enable
-		usort( $spec['holes'], static function ( $a, $b ) {
+		usort( $holes, static function ( $a, $b ) {
 			return $a['pos'] <=> $b['pos'];
 		} );
-		return $spec;
+		$text = static function ( $key ) use ( $raw ) {
+			return isset( $raw[ $key ] ) && is_scalar( $raw[ $key ] ) ? sanitize_text_field( (string) $raw[ $key ] ) : '';
+		};
+		return array(
+			'len'   => round( (float) str_replace( ',', '.', $text( 'len' ) ), 1 ),
+			'holes' => $holes,
+			'tap_a' => $text( 'tap_a' ),
+			'tap_b' => $text( 'tap_b' ),
+			'note'  => isset( $raw['note'] ) && is_scalar( $raw['note'] ) ? mb_substr( sanitize_textarea_field( (string) $raw['note'] ), 0, 300 ) : '',
+			'qty'   => max( 1, min( 999, (int) $text( 'qty' ) ) ),
+		);
+	}
+
+	/** Thông số gia công của một thanh (bỏ số lượng) — lưu vào dòng giỏ hàng / đơn hàng. */
+	private static function spec_of( array $bar ) {
+		unset( $bar['qty'] );
+		return $bar;
 	}
 
 	/** Trả về danh sách lỗi (rỗng nếu hợp lệ). */
@@ -345,24 +432,83 @@ final class NDH_Gia_Cong {
 	}
 
 	public static function validate( $passed, $product_id, $qty ) {
-		$product = wc_get_product( $product_id );
+		self::$pending = null;
+		$product       = wc_get_product( $product_id );
 		if ( ! self::is_cut( $product ) ) {
 			return $passed;
 		}
-		$errors = self::errors( self::config( $product ), self::read_request() );
+		$bars = self::read_request();
+		if ( ! $bars ) {
+			wc_add_notice( 'Vui lòng nhập thông số gia công cho ít nhất một thanh.', 'error' );
+			return false;
+		}
+		if ( count( $bars ) > self::MAX_BARS ) {
+			wc_add_notice( sprintf( 'Tối đa %d loại thanh mỗi lần thêm vào giỏ.', self::MAX_BARS ), 'error' );
+			return false;
+		}
+		$cfg    = self::config( $product );
+		$errors = array();
+		foreach ( $bars as $n => $bar ) {
+			foreach ( self::errors( $cfg, $bar ) as $e ) {
+				$errors[] = ( count( $bars ) > 1 ? 'Thanh ' . ( $n + 1 ) . ': ' : '' ) . $e;
+			}
+		}
 		foreach ( $errors as $e ) {
 			wc_add_notice( $e, 'error' );
+		}
+		if ( $passed && ! $errors ) {
+			self::$pending = array( 'product' => (int) $product_id, 'bars' => $bars );
 		}
 		return $passed && ! $errors;
 	}
 
+	/** Thanh đầu tiên đi theo luồng thêm vào giỏ của WooCommerce; các thanh sau thêm trong add_remaining_bars(). */
 	public static function cart_item_data( $data, $product_id ) {
-		$product = wc_get_product( $product_id );
-		if ( self::is_cut( $product ) ) {
+		if ( isset( $data['ndh'] ) ) {
+			return $data; // Thanh 2..n: thông số đã truyền sẵn.
+		}
+		if ( self::$pending && (int) $product_id === self::$pending['product'] ) {
 			// Mỗi thông số khác nhau là một dòng riêng trong giỏ; cùng thông số thì cộng dồn số lượng.
-			$data['ndh'] = self::read_request();
+			$data['ndh'] = self::spec_of( self::$pending['bars'][0] );
 		}
 		return $data;
+	}
+
+	public static function first_bar_qty( $qty, $product_id ) {
+		if ( ! self::$adding && self::$pending && (int) $product_id === self::$pending['product'] ) {
+			return self::$pending['bars'][0]['qty'];
+		}
+		return $qty;
+	}
+
+	public static function add_remaining_bars( $cart_item_key, $product_id ) {
+		if ( self::$adding || ! self::$pending || (int) $product_id !== self::$pending['product'] ) {
+			return;
+		}
+		$bars          = self::$pending['bars'];
+		self::$pending = null;
+		self::$adding  = true;
+		foreach ( array_slice( $bars, 1 ) as $bar ) {
+			WC()->cart->add_to_cart( $product_id, $bar['qty'], 0, array(), array( 'ndh' => self::spec_of( $bar ) ) );
+		}
+		self::$adding    = false;
+		self::$set_added = true;
+		self::$added_set = array( 'types' => count( $bars ), 'pieces' => array_sum( wp_list_pluck( $bars, 'qty' ) ) );
+	}
+
+	public static function added_message( $message, $products ) {
+		if ( ! self::$added_set ) {
+			return $message;
+		}
+		$name = '';
+		foreach ( array_keys( (array) $products ) as $pid ) {
+			$name = get_the_title( $pid );
+		}
+		$text = self::$added_set['types'] > 1
+			? sprintf( 'Đã thêm bộ %1$d loại thanh (tổng %2$d thanh) “%3$s” vào giỏ hàng.', self::$added_set['types'], self::$added_set['pieces'], $name )
+			: sprintf( 'Đã thêm %1$d thanh “%2$s” vào giỏ hàng.', self::$added_set['pieces'], $name );
+		self::$added_set = null;
+		return sprintf( '<a href="%s" tabindex="1" class="button wc-forward">%s</a> %s', esc_url( wc_get_cart_url() ), esc_html__( 'View cart', 'woocommerce' ), esc_html( $text ) );
 	}
 
 	public static function apply_prices( $cart ) {

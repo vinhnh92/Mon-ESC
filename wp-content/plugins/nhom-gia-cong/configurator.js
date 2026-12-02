@@ -1,5 +1,6 @@
 /**
- * Bộ cấu hình gia công thanh nhôm: chiều dài, lỗ khoan, taro — vẽ sơ đồ và tính giá trực tiếp.
+ * Bộ cấu hình gia công thanh nhôm — nhiều bảng, mỗi bảng là một loại thanh (chiều dài, lỗ khoan,
+ * taro, số thanh). Khách thêm / nhân bản / xoá / thu gọn từng bảng, rồi thêm cả bộ vào giỏ một lần.
  * Công thức calc() phải khớp với NDH_Gia_Cong::calc() trong PHP (PHP là nơi tính giá thật).
  */
 ( function () {
@@ -9,40 +10,61 @@
 	}
 	var cfg = JSON.parse( root.getAttribute( 'data-config' ) );
 	var form = root.closest( 'form' );
-	var lenInput = root.querySelector( '#ndh_len' );
-	var list = root.querySelector( '.ndh-holes__list' );
-	var tpl = root.querySelector( '.ndh-hole-tpl' );
-	var svg = root.querySelector( '.ndh-bar__svg' );
-	var totalEl = root.querySelector( '.ndh-total' );
-	var rowsEl = root.querySelector( '.ndh-summary__rows' );
-	var grandEl = root.querySelector( '.ndh-grand' );
-	var qtyInput = form ? form.querySelector( 'input.qty' ) : null;
-	var counter = list ? list.children.length : 0;
+	var barsEl = root.querySelector( '.ndh-bars' );
+	var barTpl = root.querySelector( '.ndh-bar-tpl' );
+	var holeTpl = root.querySelector( '.ndh-hole-tpl' );
+	var setRows = root.querySelector( '.ndh-set__rows' );
+	var setSum = root.querySelector( '.ndh-set__sum' );
+	var setError = root.querySelector( '.ndh-set__error' );
 	var SVGNS = 'http://www.w3.org/2000/svg';
+	// Chỉ số dùng trong tên trường — chỉ cần không trùng; thứ tự hiển thị đánh số lại riêng.
+	var barSeq = barsEl.children.length;
+	var holeSeq = 1000;
+
+	if ( form ) {
+		form.classList.add( 'ndh-form' ); // CSS ẩn ô số lượng mặc định — mỗi bảng có ô "Số thanh" riêng.
+	}
 
 	var money = function ( n ) {
-		return new Intl.NumberFormat( 'vi-VN' ).format( Math.round( n ) ) + ' ₫';
+		return new Intl.NumberFormat( 'vi-VN' ).format( Math.round( n ) ) + ' ₫';
 	};
 	var num = function ( v ) {
 		var n = parseFloat( String( v ).replace( ',', '.' ) );
 		return isNaN( n ) ? 0 : n;
 	};
+	var fmt = function ( n ) {
+		return new Intl.NumberFormat( 'vi-VN', { maximumFractionDigits: 1 } ).format( n );
+	};
+	var cards = function () {
+		return Array.prototype.filter.call( barsEl.children, function ( c ) {
+			return c.classList.contains( 'ndh-bar-card' );
+		} );
+	};
+	var q = function ( card, sel ) {
+		return card.querySelector( sel );
+	};
 
-	function readSpec() {
+	/* ------------------------------------------------------------ Đọc & tính một thanh */
+
+	function readSpec( card ) {
 		var holes = [];
-		if ( list ) {
-			list.querySelectorAll( '.ndh-hole' ).forEach( function ( row ) {
-				var pos = row.querySelector( '.ndh-hole__pos' );
-				if ( pos.value !== '' ) {
-					holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value } );
-				}
-			} );
-		}
-		var tap = function ( end ) {
-			var s = root.querySelector( 'select[name="ndh_tap_' + end + '"]' );
-			return s ? s.value : '';
+		card.querySelectorAll( '.ndh-hole' ).forEach( function ( row ) {
+			var pos = row.querySelector( '.ndh-hole__pos' );
+			if ( pos.value !== '' ) {
+				holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value } );
+			}
+		} );
+		var val = function ( sel ) {
+			var e = q( card, sel );
+			return e ? e.value : '';
 		};
-		return { len: num( lenInput.value ), holes: holes, tapA: tap( 'a' ), tapB: tap( 'b' ) };
+		return {
+			len: num( val( '.ndh-len' ) ),
+			qty: Math.max( 1, parseInt( val( '.ndh-qty' ), 10 ) || 1 ),
+			holes: holes,
+			tapA: val( '.ndh-tap-a' ),
+			tapB: val( '.ndh-tap-b' )
+		};
 	}
 
 	function calc( spec ) {
@@ -56,15 +78,30 @@
 		return { parts: parts, total: Math.ceil( sum / 100 ) * 100 };
 	}
 
-	function validate( spec ) {
+	/** Trả về danh sách lỗi của thanh; đánh dấu ô sai. */
+	function validate( card, spec ) {
+		var errs = [];
+		var lenInput = q( card, '.ndh-len' );
 		var lenOk = spec.len >= cfg.min_len && spec.len <= cfg.max_len;
-		lenInput.setCustomValidity( lenOk || ! lenInput.value ? '' : 'Chiều dài phải từ ' + cfg.min_len + ' đến ' + cfg.max_len + ' mm.' );
+		if ( ! lenInput.value ) {
+			errs.push( 'chưa nhập chiều dài' );
+		} else if ( ! lenOk ) {
+			errs.push( 'chiều dài phải từ ' + fmt( cfg.min_len ) + ' đến ' + fmt( cfg.max_len ) + ' mm' );
+		}
+		lenInput.classList.toggle( 'is-invalid', !! lenInput.value && ! lenOk );
+		var badHole = false;
 		spec.holes.forEach( function ( h ) {
 			var ok = h.pos >= cfg.edge_min && h.pos <= spec.len - cfg.edge_min;
-			h.el.setCustomValidity( ok ? '' : 'Lỗ phải cách hai đầu thanh ít nhất ' + cfg.edge_min + ' mm (0 < vị trí < chiều dài).' );
 			h.el.classList.toggle( 'is-invalid', ! ok );
+			badHole = badHole || ! ok;
 		} );
-		return lenOk;
+		if ( badHole ) {
+			errs.push( 'lỗ khoan phải cách hai đầu thanh ít nhất ' + cfg.edge_min + ' mm' );
+		}
+		if ( spec.holes.length > cfg.max_holes ) {
+			errs.push( 'tối đa ' + cfg.max_holes + ' lỗ' );
+		}
+		return errs;
 	}
 
 	function el( name, attrs, text ) {
@@ -78,7 +115,8 @@
 		return n;
 	}
 
-	function draw( spec ) {
+	function draw( card, spec ) {
+		var svg = q( card, '.ndh-diagram__svg' );
 		while ( svg.firstChild ) {
 			svg.removeChild( svg.firstChild );
 		}
@@ -112,19 +150,40 @@
 		}
 	}
 
-	function update() {
-		var spec = readSpec();
-		var ok = validate( spec );
-		draw( spec );
-		if ( ! spec.len || ! ok ) {
-			totalEl.textContent = '—';
-			grandEl.textContent = '';
-			rowsEl.innerHTML = '';
-			return;
+	/** Mô tả ngắn hiện trên đầu bảng (thấy được cả khi thu gọn). */
+	function brief( spec ) {
+		if ( ! spec.len ) {
+			return 'chưa nhập chiều dài';
+		}
+		var b = [ fmt( spec.len ) + ' mm' ];
+		if ( spec.holes.length ) {
+			b.push( spec.holes.length + ' lỗ' );
+		}
+		var taps = [ spec.tapA && 'A ' + spec.tapA, spec.tapB && 'B ' + spec.tapB ].filter( Boolean );
+		if ( taps.length ) {
+			b.push( 'taro ' + taps.join( ', ' ) );
+		}
+		return b.join( ' · ' ) + ' · ×' + spec.qty;
+	}
+
+	function updateCard( card, n ) {
+		var spec = readSpec( card );
+		var errs = validate( card, spec );
+		draw( card, spec );
+		q( card, '.ndh-bar-card__no' ).textContent = n;
+		q( card, '.ndh-bar-card__brief' ).textContent = brief( spec );
+		var rowsEl = q( card, '.ndh-summary__rows' );
+		rowsEl.innerHTML = '';
+		card.classList.toggle( 'has-error', errs.length > 0 && !! spec.len );
+		if ( errs.length ) {
+			q( card, '.ndh-total' ).textContent = '—';
+			q( card, '.ndh-grand' ).textContent = '';
+			q( card, '.ndh-bar-card__price' ).textContent = '';
+			return { n: n, spec: spec, errs: errs, total: 0 };
 		}
 		var r = calc( spec );
 		var rows = [
-			[ 'Nhôm ' + spec.len + ' mm × ' + money( cfg.price_m ) + '/m', r.parts.material ],
+			[ 'Nhôm ' + fmt( spec.len ) + ' mm × ' + money( cfg.price_m ) + '/m', r.parts.material ],
 			[ 'Phí cắt', r.parts.cut ]
 		];
 		if ( spec.holes.length ) {
@@ -134,8 +193,6 @@
 		if ( taps ) {
 			rows.push( [ 'Taro ' + taps + ' đầu', r.parts.tap ] );
 		}
-		var qty = qtyInput ? Math.max( 1, parseInt( qtyInput.value, 10 ) || 1 ) : 1;
-		rowsEl.innerHTML = '';
 		rows.forEach( function ( row ) {
 			var d = document.createElement( 'div' );
 			d.innerHTML = '<span></span><span></span>';
@@ -143,34 +200,138 @@
 			d.children[ 1 ].textContent = money( row[ 1 ] );
 			rowsEl.appendChild( d );
 		} );
-		totalEl.textContent = money( r.total );
-		grandEl.textContent = qty > 1 ? qty + ' thanh: ' + money( r.total * qty ) : '';
+		q( card, '.ndh-total' ).textContent = money( r.total );
+		q( card, '.ndh-grand' ).textContent = spec.qty > 1 ? spec.qty + ' thanh: ' + money( r.total * spec.qty ) : '';
+		q( card, '.ndh-bar-card__price' ).textContent = money( r.total * spec.qty );
+		return { n: n, spec: spec, errs: [], total: r.total * spec.qty };
 	}
 
-	function addHole( pos ) {
-		var html = tpl.innerHTML.replace( /__i__/g, String( counter++ ) );
+	function updateAll() {
+		var list = cards();
+		var results = list.map( function ( c, i ) {
+			return updateCard( c, i + 1 );
+		} );
+		list.forEach( function ( c ) {
+			q( c, '.ndh-bar-card__remove' ).hidden = list.length < 2;
+		} );
+		setRows.innerHTML = '';
+		var sum = 0, pieces = 0, ok = true;
+		results.forEach( function ( r ) {
+			var d = document.createElement( 'div' );
+			d.innerHTML = '<span></span><span></span>';
+			d.children[ 0 ].textContent = 'Thanh ' + r.n + ': ' + ( r.spec.len ? fmt( r.spec.len ) + ' mm × ' + r.spec.qty : 'chưa nhập' );
+			d.children[ 1 ].textContent = r.errs.length ? '—' : money( r.total );
+			setRows.appendChild( d );
+			sum += r.total;
+			pieces += r.spec.qty;
+			ok = ok && ! r.errs.length;
+		} );
+		setSum.textContent = ok ? money( sum ) : '—';
+		root.querySelector( '.ndh-set__pieces' ).textContent = results.length + ' loại · ' + pieces + ' thanh';
+		if ( ok ) {
+			setError.hidden = true;
+		}
+		return results;
+	}
+
+	/* ------------------------------------------------------------ Thêm / bớt / thu gọn */
+
+	function setOpen( card, open ) {
+		q( card, '.ndh-bar-card__body' ).hidden = ! open;
+		q( card, '.ndh-bar-card__toggle' ).setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+		card.classList.toggle( 'is-collapsed', ! open );
+	}
+
+	function addHole( card, values ) {
+		var list = q( card, '.ndh-holes__list' );
+		if ( ! list || ! holeTpl ) {
+			return null;
+		}
 		var wrap = document.createElement( 'div' );
-		wrap.innerHTML = html.trim();
+		wrap.innerHTML = holeTpl.innerHTML.replace( /__b__/g, card.getAttribute( 'data-b' ) ).replace( /__i__/g, String( holeSeq++ ) ).trim();
 		var row = wrap.firstChild;
-		if ( typeof pos === 'number' ) {
-			row.querySelector( '.ndh-hole__pos' ).value = pos;
+		if ( values ) {
+			row.querySelector( '.ndh-hole__pos' ).value = values.pos;
+			row.querySelectorAll( 'select' )[ 0 ].value = values.dia;
+			row.querySelector( '.ndh-hole__face' ).value = values.face;
 		}
 		list.appendChild( row );
 		return row;
 	}
 
-	if ( list ) {
-		root.querySelector( '.ndh-add-hole' ).addEventListener( 'click', function () {
-			if ( list.children.length >= cfg.max_holes ) {
-				return;
+	function newCard( from ) {
+		var b = String( barSeq++ );
+		var wrap = document.createElement( 'div' );
+		wrap.innerHTML = barTpl.innerHTML.replace( /__b__/g, b ).trim();
+		var card = wrap.firstChild;
+		card.setAttribute( 'data-b', b );
+		if ( from ) {
+			[ '.ndh-len', '.ndh-qty', '.ndh-tap-a', '.ndh-tap-b', '.ndh-note' ].forEach( function ( sel ) {
+				var src = q( from, sel ), dst = q( card, sel );
+				if ( src && dst ) {
+					dst.value = src.value;
+				}
+			} );
+			from.querySelectorAll( '.ndh-hole' ).forEach( function ( row ) {
+				addHole( card, {
+					pos: row.querySelector( '.ndh-hole__pos' ).value,
+					dia: row.querySelectorAll( 'select' )[ 0 ].value,
+					face: row.querySelector( '.ndh-hole__face' ).value
+				} );
+			} );
+		}
+		return card;
+	}
+
+	// Gắn chỉ số tên trường cho các bảng do server vẽ sẵn (ndh_bars[0], ndh_bars[1]…).
+	cards().forEach( function ( c, i ) {
+		c.setAttribute( 'data-b', String( i ) );
+	} );
+
+	root.querySelector( '.ndh-add-bar' ).addEventListener( 'click', function () {
+		if ( cards().length >= 50 ) {
+			return;
+		}
+		// Thu gọn các bảng đã nhập xong cho gọn, mở bảng mới.
+		updateAll().forEach( function ( r, i ) {
+			if ( ! r.errs.length ) {
+				setOpen( cards()[ i ], false );
 			}
-			addHole().querySelector( '.ndh-hole__pos' ).focus();
-			update();
 		} );
-		root.querySelector( '.ndh-add-even' ).addEventListener( 'click', function () {
-			var len = num( lenInput.value );
+		var card = newCard( null );
+		barsEl.appendChild( card );
+		updateAll();
+		q( card, '.ndh-len' ).focus();
+	} );
+
+	barsEl.addEventListener( 'click', function ( e ) {
+		var t = e.target.closest( 'button' );
+		if ( ! t ) {
+			return;
+		}
+		var card = t.closest( '.ndh-bar-card' );
+		if ( t.classList.contains( 'ndh-bar-card__toggle' ) ) {
+			setOpen( card, card.classList.contains( 'is-collapsed' ) );
+		} else if ( t.classList.contains( 'ndh-bar-card__copy' ) ) {
+			setOpen( card, false );
+			var copy = newCard( card );
+			card.after( copy );
+			updateAll();
+			q( copy, '.ndh-len' ).focus();
+		} else if ( t.classList.contains( 'ndh-bar-card__remove' ) ) {
+			if ( cards().length > 1 && window.confirm( 'Xoá Thanh ' + q( card, '.ndh-bar-card__no' ).textContent + '?' ) ) {
+				card.remove();
+				updateAll();
+			}
+		} else if ( t.classList.contains( 'ndh-add-hole' ) ) {
+			if ( card.querySelectorAll( '.ndh-hole' ).length < cfg.max_holes ) {
+				addHole( card ).querySelector( '.ndh-hole__pos' ).focus();
+				updateAll();
+			}
+		} else if ( t.classList.contains( 'ndh-add-even' ) ) {
+			var len = num( q( card, '.ndh-len' ).value );
 			if ( ! len ) {
-				lenInput.focus();
+				q( card, '.ndh-len' ).focus();
 				return;
 			}
 			var n = parseInt( window.prompt( 'Số lỗ cần chia đều?', '3' ), 10 );
@@ -179,33 +340,48 @@
 			}
 			var m = num( window.prompt( 'Lỗ đầu/cuối cách đầu thanh bao nhiêu mm?', '20' ) );
 			n = Math.min( n, cfg.max_holes );
-			list.innerHTML = '';
+			q( card, '.ndh-holes__list' ).innerHTML = '';
 			for ( var i = 0; i < n; i++ ) {
 				var p = n === 1 ? len / 2 : m + i * ( len - 2 * m ) / ( n - 1 );
-				addHole( Math.round( p * 2 ) / 2 );
+				addHole( card, { pos: Math.round( p * 2 ) / 2, dia: cfg.drill_sizes[ 0 ], face: 1 } );
 			}
-			update();
-		} );
-		list.addEventListener( 'click', function ( e ) {
-			if ( e.target.classList.contains( 'ndh-hole__remove' ) ) {
-				e.target.closest( '.ndh-hole' ).remove();
-				update();
+			updateAll();
+		} else if ( t.classList.contains( 'ndh-hole__remove' ) ) {
+			t.closest( '.ndh-hole' ).remove();
+			updateAll();
+		}
+	} );
+
+	root.addEventListener( 'input', updateAll );
+	root.addEventListener( 'change', updateAll );
+
+	// Chỉ gửi khi mọi thanh đều hợp lệ; thanh sai (kể cả đang thu gọn) được mở ra và cuộn tới.
+	if ( form ) {
+		form.addEventListener( 'submit', function ( e ) {
+			var bad = updateAll().filter( function ( r ) {
+				return r.errs.length;
+			} );
+			if ( ! bad.length ) {
+				return;
 			}
+			e.preventDefault();
+			setError.textContent = bad.map( function ( r ) {
+				return 'Thanh ' + r.n + ': ' + r.errs.join( ', ' ) + '.';
+			} ).join( ' ' );
+			setError.hidden = false;
+			var card = cards()[ bad[ 0 ].n - 1 ];
+			setOpen( card, true );
+			card.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			var first = card.querySelector( '.is-invalid' ) || q( card, '.ndh-len' );
+			first.focus( { preventScroll: true } );
 		} );
 	}
 
-	root.addEventListener( 'input', update );
-	root.addEventListener( 'change', update );
-	if ( qtyInput ) {
-		qtyInput.addEventListener( 'input', update );
-		qtyInput.addEventListener( 'change', update );
-	}
-	update();
+	updateAll();
 
 	// Nút Zalo/Gọi nổi ở góc phải dưới đè lên giá và nút "Thêm vào giỏ" — ẩn tạm khi khu đó đang hiện.
 	var floatBox = document.querySelector( '.ndh-float' );
 	if ( floatBox && 'IntersectionObserver' in window ) {
-		var targets = [ root.querySelector( '.ndh-summary' ), form && form.querySelector( '[type="submit"]' ) ].filter( Boolean );
 		var visible = new Set();
 		var io = new IntersectionObserver( function ( entries ) {
 			entries.forEach( function ( e ) {
@@ -217,7 +393,7 @@
 			} );
 			floatBox.classList.toggle( 'is-tucked', visible.size > 0 );
 		} );
-		targets.forEach( function ( t ) {
+		[ root.querySelector( '.ndh-set' ), form && form.querySelector( '[type="submit"]' ) ].filter( Boolean ).forEach( function ( t ) {
 			io.observe( t );
 		} );
 	}
