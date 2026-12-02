@@ -242,8 +242,8 @@ if ( '1' === $env( 'SEED_DEMO', '1' ) ) {
 
 	// [SKU, tên, nhãn ảnh, số module, đen?, giá/m, phí cắt, phí khoan, cỡ khoan, phí taro, cỡ taro, hệ, rãnh, lỗ tâm, kg/m, nổi bật]
 	$profiles = array(
-		array( 'NDH-2020-B', 'Nhôm định hình 2020 bạc', '2020', 1, false, 45000, 5000, 4000, '5, 7', 5000, 'M5', '20 x 20 mm', '6 mm', 'Ø4,2 (taro M5)', '0,50', true ),
-		array( 'NDH-2020-D', 'Nhôm định hình 2020 đen', '2020', 1, true, 55000, 5000, 4000, '5, 7', 5000, 'M5', '20 x 20 mm', '6 mm', 'Ø4,2 (taro M5)', '0,50', false ),
+		array( 'NDH-2020-B', 'Nhôm định hình 2020 bạc', '2020', 1, false, 45000, 5000, 4000, '5, 7', 5000, 'M6', '20 x 20 mm', '6,3 mm', 'Ø5,2 (taro M6)', '0,47', true ),
+		array( 'NDH-2020-D', 'Nhôm định hình 2020 đen', '2020', 1, true, 55000, 5000, 4000, '5, 7', 5000, 'M6', '20 x 20 mm', '6,3 mm', 'Ø5,2 (taro M6)', '0,47', false ),
 		array( 'NDH-3030-B', 'Nhôm định hình 3030 bạc', '3030', 1, false, 75000, 6000, 5000, '6.8, 9', 7000, 'M8', '30 x 30 mm', '8 mm', 'Ø6,8 (taro M8)', '0,85', true ),
 		array( 'NDH-4040-B', 'Nhôm định hình 4040 bạc', '4040', 1, false, 120000, 8000, 5000, '7, 9', 8000, 'M8, M10', '40 x 40 mm', '8 mm', 'Ø8,5 (taro M10)', '1,45', true ),
 		array( 'NDH-4040-D', 'Nhôm định hình 4040 đen', '4040', 1, true, 140000, 8000, 5000, '7, 9', 8000, 'M8, M10', '40 x 40 mm', '8 mm', 'Ø8,5 (taro M10)', '1,45', false ),
