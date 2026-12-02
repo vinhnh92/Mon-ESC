@@ -201,4 +201,24 @@
 		qtyInput.addEventListener( 'change', update );
 	}
 	update();
+
+	// Nút Zalo/Gọi nổi ở góc phải dưới đè lên giá và nút "Thêm vào giỏ" — ẩn tạm khi khu đó đang hiện.
+	var floatBox = document.querySelector( '.ndh-float' );
+	if ( floatBox && 'IntersectionObserver' in window ) {
+		var targets = [ root.querySelector( '.ndh-summary' ), form && form.querySelector( '[type="submit"]' ) ].filter( Boolean );
+		var visible = new Set();
+		var io = new IntersectionObserver( function ( entries ) {
+			entries.forEach( function ( e ) {
+				if ( e.isIntersecting ) {
+					visible.add( e.target );
+				} else {
+					visible.delete( e.target );
+				}
+			} );
+			floatBox.classList.toggle( 'is-tucked', visible.size > 0 );
+		} );
+		targets.forEach( function ( t ) {
+			io.observe( t );
+		} );
+	}
 } )();

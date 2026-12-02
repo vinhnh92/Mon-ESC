@@ -49,7 +49,8 @@
 .ndh-chips span{display:block;font-size:.7rem;color:#64748b;text-transform:uppercase;letter-spacing:.04em}
 
 /* Liên hệ nổi */
-.ndh-float{position:fixed;right:16px;bottom:16px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.ndh-float{position:fixed;right:16px;bottom:16px;z-index:999;display:flex;flex-direction:column;gap:8px;transition:opacity .2s,transform .2s}
+.ndh-float.is-tucked{opacity:0;transform:translateY(16px);pointer-events:none}
 .ndh-float a{display:block;padding:.65rem 1rem;border-radius:999px;color:#fff;font-weight:700;font-size:.9rem;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .ndh-float__zalo{background:#0068ff}
 .ndh-float__call{background:#16a34a}
