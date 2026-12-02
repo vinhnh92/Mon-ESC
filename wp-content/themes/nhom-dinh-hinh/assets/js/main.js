@@ -48,4 +48,19 @@
 			closeSubs();
 		}
 	} );
+
+	/* Bảng danh mục bên trái: mở/thu nhóm con; trên điện thoại bấm tiêu đề để mở cả bảng. */
+	document.querySelectorAll( '.cat-panel__expand' ).forEach( function ( btn ) {
+		btn.addEventListener( 'click', function () {
+			var open = btn.closest( '.cat-panel__item' ).classList.toggle( 'is-open' );
+			btn.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+		} );
+	} );
+	var panel = document.querySelector( '.cat-panel' );
+	if ( panel ) {
+		var pt = panel.querySelector( '.cat-panel__toggle' );
+		pt.addEventListener( 'click', function () {
+			pt.setAttribute( 'aria-expanded', panel.classList.toggle( 'is-open' ) ? 'true' : 'false' );
+		} );
+	}
 } )();

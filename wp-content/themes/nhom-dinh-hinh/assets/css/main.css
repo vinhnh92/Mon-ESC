@@ -154,7 +154,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--c-primary);
 
 /* WooCommerce ------------------------------------------------------------ */
 .shop-wrap { padding-top: 1.75rem; padding-bottom: 3.5rem; }
-.shop-wrap.has-sidebar { display: grid; grid-template-columns: 240px 1fr; gap: 2rem; }
+.shop-wrap.has-sidebar { display: grid; grid-template-columns: 270px 1fr; gap: 2rem; align-items: start; }
+.shop-sidebar { position: sticky; top: 150px; }
+
+/* Bảng danh mục sản phẩm (bên trái trang cửa hàng) */
+.cat-panel { margin-bottom: 1.5rem; border: 1px solid var(--c-line); border-radius: 12px; background: #fff; overflow: hidden; }
+.cat-panel__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .8rem 1rem; background: var(--c-primary); color: #fff; }
+.cat-panel__toggle { display: flex; align-items: center; gap: .6rem; padding: 0; border: 0; background: none; color: inherit; font: 700 1rem/1.2 var(--font); cursor: default; }
+.cat-panel__burger { display: none; width: 18px; height: 2px; background: currentColor; position: relative; }
+.cat-panel__burger::before, .cat-panel__burger::after { content: ""; position: absolute; left: 0; width: 18px; height: 2px; background: currentColor; }
+.cat-panel__burger::before { top: -6px; }
+.cat-panel__burger::after { top: 6px; }
+.cat-panel__all { color: #fff; font-size: .85rem; font-weight: 600; text-decoration: none; opacity: .9; }
+.cat-panel__all:hover, .cat-panel__all.is-current { color: #fff; opacity: 1; text-decoration: underline; }
+.cat-panel__list, .cat-panel__sub { list-style: none; margin: 0; padding: 0; }
+.cat-panel__item + .cat-panel__item { border-top: 1px solid var(--c-line); }
+.cat-panel__row { display: flex; align-items: center; }
+.cat-panel__row > a, .cat-panel__sub a { flex: 1; display: flex; align-items: center; gap: .7rem; padding: .75rem 1rem; color: var(--c-ink); font-weight: 600; font-size: .95rem; text-decoration: none; }
+.cat-panel__row:hover, .cat-panel__sub a:hover { background: var(--c-bg-alt); }
+.cat-panel__row:hover > a, .cat-panel__sub a:hover { color: var(--c-primary); }
+.cat-panel__row.is-current, .cat-panel__sub a.is-current { background: #eff6ff; }
+.cat-panel__row.is-current > a, .cat-panel__sub a.is-current { color: var(--c-primary); }
+.cat-panel__icon { flex: none; color: var(--c-primary); }
+.cat-panel__chev, .cat-panel__expand { flex: none; display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--c-muted); }
+.cat-panel__expand { cursor: pointer; }
+.cat-panel__chev::before, .cat-panel__expand::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.cat-panel__item.is-open .cat-panel__expand::before { transform: rotate(45deg); }
+.cat-panel__sub { display: none; padding-bottom: .35rem; background: var(--c-bg-alt); }
+.cat-panel__item.is-open .cat-panel__sub { display: block; }
+.cat-panel__sub a { padding: .55rem 1rem .55rem 2.2rem; font-weight: 500; font-size: .9rem; }
+.cat-panel__sub small { margin-left: auto; color: var(--c-muted); font-size: .78rem; }
 .shop-content { min-width: 0; }
 .widget { margin-bottom: 1.75rem; }
 .widget-title { font-size: 1rem; }
@@ -264,8 +293,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--c-primary);
 	.hero__visual { display: none; }
 	.cta-box { flex-direction: column; align-items: flex-start; }
 
-	.shop-wrap.has-sidebar { grid-template-columns: 1fr; }
-	.shop-sidebar { order: 2; }
+	.shop-wrap.has-sidebar { grid-template-columns: 1fr; gap: 1rem; }
+	.shop-sidebar { position: static; }
+	.cat-panel { margin-bottom: 0; }
+	.cat-panel__toggle { cursor: pointer; }
+	.cat-panel__burger { display: block; }
+	.cat-panel__list { display: none; }
+	.cat-panel.is-open .cat-panel__list { display: block; }
 	.woocommerce ul.products, .woocommerce ul.products[class*="columns-"] { grid-template-columns: repeat(2, 1fr); gap: .75rem; }
 	.woocommerce ul.products li.product { padding: .5rem; }
 	.woocommerce div.product { grid-template-columns: 1fr; gap: 1.5rem; }

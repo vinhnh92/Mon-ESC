@@ -382,19 +382,12 @@ $page_item = static function ( $id ) {
 	return array( 'menu-item-type' => 'post_type', 'menu-item-object' => 'page', 'menu-item-object-id' => $id );
 };
 
-// "Sản phẩm" là menu sổ xuống chứa các danh mục.
+// "Sản phẩm" dẫn tới trang cửa hàng; danh mục nằm ở bảng bên trái trang đó.
 $add_menu( 'Menu chính', 'primary', array(
 	array(
 		'menu-item-type'  => 'custom',
 		'menu-item-title' => 'Sản phẩm',
 		'menu-item-url'   => wc_get_page_permalink( 'shop' ),
-		'_children'       => array(
-			$cat_item( 'nhom-dinh-hinh' ),
-			$cat_item( 'ke-goc' ),
-			$cat_item( 'oc-bulong' ),
-			$cat_item( 'ban-le-tay-nam' ),
-			$cat_item( 'chan-banh-xe' ),
-		),
 	),
 	$page_item( $page_ids['huong-dan-dat-hang'] ),
 	$page_item( $page_ids['lien-he'] ),
