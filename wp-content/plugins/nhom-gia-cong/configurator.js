@@ -67,10 +67,10 @@
 		};
 	}
 
-	/** Số lỗ tính phí: lỗ khoan 2 mặt tính là 2 lỗ (phải khớp drill_count() bên PHP). */
+	/** Số lỗ tính phí: lỗ khoan cả 2 mặt tính là 2 lỗ (phải khớp drill_count() bên PHP). */
 	function drillCount( spec ) {
 		return spec.holes.reduce( function ( n, h ) {
-			return n + ( String( h.face ) === '2' ? 2 : 1 );
+			return n + ( String( h.face ) === '3' ? 2 : 1 );
 		}, 0 );
 	}
 
@@ -122,7 +122,7 @@
 	}
 
 	/**
-	 * Sơ đồ 2 hình chiếu: Mặt 1 có mọi lỗ; Mặt 2 (vuông góc) chỉ có lỗ khoan 2 mặt.
+	 * Sơ đồ 2 hình chiếu: mỗi hình có các lỗ khoan ở mặt đó (lỗ "cả 2 mặt" hiện ở cả hai).
 	 * Lỗ "6+8" vẽ 2 vòng đồng tâm (lỗ xuyên tâm + lỗ trên cạnh cài).
 	 */
 	function draw( card, spec ) {
@@ -163,10 +163,13 @@
 				svg.appendChild( el( 'text', { x: x, y: y1 + 15, class: 'ndh-svg-dim', 'text-anchor': 'middle' }, String( h.pos ) ) );
 			} );
 		};
-		view( 0, 'Mặt 1', spec.holes );
-		view( 68, 'Mặt 2', spec.holes.filter( function ( h ) {
-			return String( h.face ) === '2';
-		} ) );
+		var on = function ( face ) {
+			return spec.holes.filter( function ( h ) {
+				return String( h.face ) === face || String( h.face ) === '3';
+			} );
+		};
+		view( 0, 'Mặt 1', on( '1' ) );
+		view( 68, 'Mặt 2', on( '2' ) );
 		svg.appendChild( el( 'text', { x: 180, y: 148, class: 'ndh-svg-len', 'text-anchor': 'middle' },
 			spec.len > 0 ? 'L = ' + spec.len + ' mm · Mặt 2 vuông góc Mặt 1' : 'Nhập chiều dài để xem sơ đồ' ) );
 	}

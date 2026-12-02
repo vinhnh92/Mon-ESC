@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.2.4
+ * Version:     1.3.0
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.2.4' );
+define( 'NDH_VERSION', '1.3.0' );
 
 final class NDH_Gia_Cong {
 
@@ -20,8 +20,8 @@ final class NDH_Gia_Cong {
 	const MAX_HOLES = 30;
 	/** Số loại thanh tối đa trong một lần thêm vào giỏ. */
 	const MAX_BARS = 50;
-	/** Số mặt khoan: lỗ khoan xuyên suốt thanh; "2 mặt" = khoan thêm theo hướng vuông góc, tính như 2 lỗ. */
-	const FACES = array( 1 => '1 mặt', 2 => '2 mặt' );
+	/** Mặt khoan: lỗ khoan xuyên suốt thanh; Mặt 2 vuông góc Mặt 1; "Cả 2 mặt" tính như 2 lỗ. */
+	const FACES = array( 1 => 'Mặt 1', 2 => 'Mặt 2', 3 => 'Cả 2 mặt' );
 
 	/** Thông số kỹ thuật hiển thị (meta `_ndh_{key}`). */
 	const SPECS = array(
@@ -131,11 +131,11 @@ final class NDH_Gia_Cong {
 		return "Ø{$d} mm";
 	}
 
-	/** Số lỗ tính phí: lỗ khoan 2 mặt tính là 2 lỗ. */
+	/** Số lỗ tính phí: lỗ khoan cả 2 mặt tính là 2 lỗ. */
 	public static function drill_count( array $spec ) {
 		$n = 0;
 		foreach ( $spec['holes'] as $h ) {
-			$n += 2 === (int) $h['face'] ? 2 : 1;
+			$n += 3 === (int) $h['face'] ? 2 : 1;
 		}
 		return $n;
 	}
@@ -154,7 +154,7 @@ final class NDH_Gia_Cong {
 			'_ndh_max_len'     => array( 'Chiều dài tối đa (mm)', '6000' ),
 			'_ndh_drill_fee'   => array( 'Phí khoan (₫/lỗ)', '3000' ),
 			'_ndh_drill_sizes' => array( 'Đường kính khoan (mm, cách nhau dấu phẩy; "6+8" = Ø6 xuyên tâm + Ø8 trên cạnh cài)', '6, 6+8' ),
-			'_ndh_tap_fee'     => array( 'Phí taro (₫/đầu)', '5000' ),
+			'_ndh_tap_fee'     => array( 'Phí taro (₫/đầu)', '6000' ),
 			'_ndh_tap_sizes'   => array( 'Cỡ ren taro (cách nhau dấu phẩy, để trống nếu không taro được)', 'M5' ),
 		);
 		foreach ( $fields as $id => $f ) {
@@ -288,7 +288,7 @@ final class NDH_Gia_Cong {
 				<?php if ( $cfg['drill_sizes'] ) : ?>
 					<fieldset class="ndh-field ndh-holes">
 						<legend>Khoan lỗ <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['drill_fee'] ) ); ?>/lỗ</span></legend>
-						<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Lỗ khoan xuyên suốt thanh (qua 2 vách đối diện). Chọn <strong>2 mặt</strong> để khoan thêm hướng vuông góc — tính như 2 lỗ.</small>
+						<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Lỗ khoan xuyên suốt thanh (qua 2 vách đối diện). Mặt 2 vuông góc với Mặt 1; <strong>Cả 2 mặt</strong> tính như 2 lỗ.</small>
 						<div class="ndh-holes__list">
 							<?php foreach ( $bar['holes'] as $j => $h ) : ?>
 								<?php self::hole_row( $cfg, $i, $j, $h ); ?>
@@ -348,7 +348,7 @@ final class NDH_Gia_Cong {
 					<?php endforeach; ?>
 				</select>
 			</label>
-			<label><span>Số mặt</span>
+			<label><span>Mặt khoan</span>
 				<select name="<?php echo esc_attr( $name ); ?>[face]" class="ndh-hole__face">
 					<?php foreach ( self::FACES as $f => $fl ) : ?>
 						<option value="<?php echo esc_attr( $f ); ?>" <?php selected( (int) $h['face'], $f ); ?>><?php echo esc_html( $fl ); ?></option>
@@ -393,7 +393,7 @@ final class NDH_Gia_Cong {
 				$holes[] = array(
 					'pos'  => round( (float) str_replace( ',', '.', (string) $h['pos'] ), 1 ),
 					'dia'  => isset( $h['dia'] ) ? sanitize_text_field( (string) $h['dia'] ) : '',
-					'face' => isset( $h['face'] ) && 2 === (int) $h['face'] ? 2 : 1,
+					'face' => isset( $h['face'] ) && isset( self::FACES[ (int) $h['face'] ] ) ? (int) $h['face'] : 1,
 				);
 			}
 		}
@@ -550,7 +550,7 @@ final class NDH_Gia_Cong {
 		if ( $spec['holes'] ) {
 			$holes = array();
 			foreach ( $spec['holes'] as $h ) {
-				$holes[] = sprintf( '%s mm (%s, %d mặt)', $fmt( $h['pos'] ), self::dia_label( $h['dia'] ), $h['face'] );
+				$holes[] = sprintf( '%s mm (%s, %s)', $fmt( $h['pos'] ), self::dia_label( $h['dia'] ), mb_strtolower( self::FACES[ $h['face'] ] ?? 'Mặt 1' ) );
 			}
 			$n = self::drill_count( $spec );
 			$out['Khoan lỗ'] = count( $holes ) . ' vị trí' . ( $n !== count( $holes ) ? " ({$n} lỗ)" : '' ) . ': ' . implode( '; ', $holes );
