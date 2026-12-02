@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.2.2
+ * Version:     1.2.4
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.2.2' );
+define( 'NDH_VERSION', '1.2.4' );
 
 final class NDH_Gia_Cong {
 
@@ -283,7 +283,7 @@ final class NDH_Gia_Cong {
 					</div>
 				</div>
 
-				<div class="ndh-diagram" aria-hidden="true"><svg class="ndh-diagram__svg" viewBox="0 0 600 90" preserveAspectRatio="xMidYMid meet"></svg></div>
+				<div class="ndh-diagram" aria-hidden="true"><svg class="ndh-diagram__svg" viewBox="0 0 360 154" preserveAspectRatio="xMidYMid meet"></svg></div>
 
 				<?php if ( $cfg['drill_sizes'] ) : ?>
 					<fieldset class="ndh-field ndh-holes">

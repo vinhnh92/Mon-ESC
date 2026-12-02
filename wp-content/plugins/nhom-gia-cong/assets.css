@@ -10,7 +10,7 @@
 .ndh-input-unit span{display:grid;place-items:center;padding:0 .8rem;border:1px solid #cbd5e1;border-left:0;border-radius:0 8px 8px 0;background:#fff;color:#64748b}
 
 .ndh-diagram{background:#fff;border:1px dashed #cbd5e1;border-radius:10px;padding:.25rem .5rem}
-.ndh-diagram__svg{display:block;width:100%;height:auto;max-height:110px}
+.ndh-diagram__svg{display:block;width:100%;max-width:560px;margin:0 auto;height:auto}
 
 /* Nhiều bảng — mỗi bảng một loại thanh */
 .ndh-config [hidden]{display:none !important}
@@ -47,14 +47,15 @@
 .woocommerce div.product form.cart:has(.ndh-config) .quantity{display:none}
 .woocommerce div.product form.cart.ndh-form .single_add_to_cart_button{width:100%}
 .ndh-svg-bar{fill:#cbd5e1;stroke:#64748b;stroke-width:1.2}
-.ndh-svg-slot{stroke:#94a3b8;stroke-width:6;stroke-linecap:butt}
-.ndh-svg-end{font:700 14px sans-serif;fill:#0f172a}
+.ndh-svg-slot{stroke:#94a3b8;stroke-width:5;stroke-linecap:butt}
+.ndh-svg-end{font:700 13px sans-serif;fill:#0f172a}
 .ndh-svg-tap{font:700 11px sans-serif;fill:#b45309}
 .ndh-svg-thread{stroke:#b45309;stroke-width:1.6}
 .ndh-svg-hole{fill:#fff;stroke:#0b63ce;stroke-width:2.5}
-.ndh-svg-hole2{fill:none;stroke:#0b63ce;stroke-width:1.5;stroke-dasharray:3 2}
+.ndh-svg-face{font:700 12px sans-serif;fill:#334155}
+.ndh-svg-none{font:italic 10px sans-serif;fill:#94a3b8}
 .ndh-svg-hole.is-bad{stroke:#dc2626;fill:#fee2e2}
-.ndh-svg-dim{font:600 10px sans-serif;fill:#0b63ce}
+.ndh-svg-dim{font:600 11px sans-serif;fill:#0b63ce}
 .ndh-svg-len{font:600 11px sans-serif;fill:#475569}
 
 .ndh-holes__list{display:grid;gap:.5rem}

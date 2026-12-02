@@ -51,7 +51,7 @@
 		card.querySelectorAll( '.ndh-hole' ).forEach( function ( row ) {
 			var pos = row.querySelector( '.ndh-hole__pos' );
 			if ( pos.value !== '' ) {
-				holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value } );
+				holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value, dia: String( ( row.querySelector( 'select[name*="[dia]"]' ) || {} ).value || '' ) } );
 			}
 		} );
 		var val = function ( sel ) {
@@ -121,42 +121,54 @@
 		return n;
 	}
 
+	/**
+	 * Sơ đồ 2 hình chiếu: Mặt 1 có mọi lỗ; Mặt 2 (vuông góc) chỉ có lỗ khoan 2 mặt.
+	 * Lỗ "6+8" vẽ 2 vòng đồng tâm (lỗ xuyên tâm + lỗ trên cạnh cài).
+	 */
 	function draw( card, spec ) {
 		var svg = q( card, '.ndh-diagram__svg' );
 		while ( svg.firstChild ) {
 			svg.removeChild( svg.firstChild );
 		}
-		var x0 = 40, x1 = 560, y0 = 28, y1 = 56;
-		svg.appendChild( el( 'rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 2, class: 'ndh-svg-bar' } ) );
-		svg.appendChild( el( 'line', { x1: x0, y1: ( y0 + y1 ) / 2, x2: x1, y2: ( y0 + y1 ) / 2, class: 'ndh-svg-slot' } ) );
-		svg.appendChild( el( 'text', { x: x0 - 8, y: 46, class: 'ndh-svg-end', 'text-anchor': 'end' }, 'A' ) );
-		svg.appendChild( el( 'text', { x: x1 + 8, y: 46, class: 'ndh-svg-end' }, 'B' ) );
-
-		[ [ spec.tapA, x0, 'start' ], [ spec.tapB, x1, 'end' ] ].forEach( function ( t ) {
-			if ( ! t[ 0 ] ) {
+		var x0 = 66, x1 = 334;
+		var view = function ( oy, title, holes ) {
+			var y0 = oy + 20, y1 = oy + 42, cy = ( y0 + y1 ) / 2;
+			svg.appendChild( el( 'text', { x: 2, y: cy + 5, class: 'ndh-svg-face' }, title ) );
+			svg.appendChild( el( 'rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 2, class: 'ndh-svg-bar' } ) );
+			svg.appendChild( el( 'line', { x1: x0, y1: cy, x2: x1, y2: cy, class: 'ndh-svg-slot' } ) );
+			svg.appendChild( el( 'text', { x: x0 - 6, y: cy + 5, class: 'ndh-svg-end', 'text-anchor': 'end' }, 'A' ) );
+			svg.appendChild( el( 'text', { x: x1 + 6, y: cy + 5, class: 'ndh-svg-end' }, 'B' ) );
+			[ [ spec.tapA, x0, 1, 'start' ], [ spec.tapB, x1, -1, 'end' ] ].forEach( function ( t ) {
+				if ( ! t[ 0 ] ) {
+					return;
+				}
+				for ( var i = 0; i < 4; i++ ) {
+					svg.appendChild( el( 'line', { x1: t[ 1 ] + t[ 2 ] * ( 3 + i * 4 ), y1: y0 + 5, x2: t[ 1 ] + t[ 2 ] * ( 7 + i * 4 ), y2: y1 - 5, class: 'ndh-svg-thread' } ) );
+				}
+				svg.appendChild( el( 'text', { x: t[ 1 ], y: oy + 15, class: 'ndh-svg-tap', 'text-anchor': t[ 3 ] }, t[ 0 ] ) );
+			} );
+			if ( ! spec.len ) {
 				return;
 			}
-			var dir = t[ 2 ] === 'start' ? 1 : -1;
-			for ( var i = 0; i < 4; i++ ) {
-				svg.appendChild( el( 'line', { x1: t[ 1 ] + dir * ( 3 + i * 4 ), y1: y0 + 6, x2: t[ 1 ] + dir * ( 7 + i * 4 ), y2: y1 - 6, class: 'ndh-svg-thread' } ) );
+			if ( ! holes.length ) {
+				svg.appendChild( el( 'text', { x: ( x0 + x1 ) / 2, y: y1 + 15, class: 'ndh-svg-none', 'text-anchor': 'middle' }, 'không khoan' ) );
 			}
-			svg.appendChild( el( 'text', { x: t[ 1 ], y: 20, class: 'ndh-svg-tap', 'text-anchor': t[ 2 ] }, t[ 0 ] ) );
-		} );
-
-		if ( spec.len > 0 ) {
-			spec.holes.forEach( function ( h ) {
+			holes.forEach( function ( h ) {
 				var x = x0 + ( x1 - x0 ) * Math.min( Math.max( h.pos / spec.len, 0 ), 1 );
 				var bad = h.el.classList.contains( 'is-invalid' );
-				if ( String( h.face ) === '2' ) {
-					svg.appendChild( el( 'circle', { cx: x, cy: ( y0 + y1 ) / 2, r: 9, class: 'ndh-svg-hole2' } ) );
+				if ( h.dia.indexOf( '+' ) > -1 ) {
+					svg.appendChild( el( 'circle', { cx: x, cy: cy, r: 7, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
 				}
-				svg.appendChild( el( 'circle', { cx: x, cy: ( y0 + y1 ) / 2, r: 5, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
-				svg.appendChild( el( 'text', { x: x, y: 70, class: 'ndh-svg-dim', 'text-anchor': 'middle' }, String( h.pos ) ) );
+				svg.appendChild( el( 'circle', { cx: x, cy: cy, r: 4.5, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
+				svg.appendChild( el( 'text', { x: x, y: y1 + 15, class: 'ndh-svg-dim', 'text-anchor': 'middle' }, String( h.pos ) ) );
 			} );
-			svg.appendChild( el( 'text', { x: 300, y: 86, class: 'ndh-svg-len', 'text-anchor': 'middle' }, 'L = ' + spec.len + ' mm' ) );
-		} else {
-			svg.appendChild( el( 'text', { x: 300, y: 86, class: 'ndh-svg-len', 'text-anchor': 'middle' }, 'Nhập chiều dài để xem sơ đồ' ) );
-		}
+		};
+		view( 0, 'Mặt 1', spec.holes );
+		view( 68, 'Mặt 2', spec.holes.filter( function ( h ) {
+			return String( h.face ) === '2';
+		} ) );
+		svg.appendChild( el( 'text', { x: 180, y: 148, class: 'ndh-svg-len', 'text-anchor': 'middle' },
+			spec.len > 0 ? 'L = ' + spec.len + ' mm · Mặt 2 vuông góc Mặt 1' : 'Nhập chiều dài để xem sơ đồ' ) );
 	}
 
 	/** Mô tả ngắn hiện trên đầu bảng (thấy được cả khi thu gọn). */
