@@ -4,7 +4,7 @@
 <footer class="site-footer">
 	<div class="container footer-grid">
 		<div>
-			<p class="footer-brand"><span class="logo-mark"><?php echo ndh_profile_svg(); // phpcs:ignore WordPress.Security.EscapeOutput ?></span><?php bloginfo( 'name' ); ?></p>
+			<p class="footer-brand"><?php echo ndh_logo_svg(); // phpcs:ignore WordPress.Security.EscapeOutput ?><span><?php bloginfo( 'name' ); ?></span></p>
 			<p><?php bloginfo( 'description' ); ?></p>
 		</div>
 		<div>

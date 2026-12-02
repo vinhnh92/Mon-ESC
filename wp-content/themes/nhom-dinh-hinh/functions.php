@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_THEME_VERSION', '1.0.0' );
+define( 'NDH_THEME_VERSION', '1.0.1' );
 
 add_action( 'after_setup_theme', function () {
 	load_theme_textdomain( 'nhom-dinh-hinh', get_template_directory() . '/languages' );
@@ -69,6 +69,36 @@ function ndh_profile_svg( $class = '' ) {
 	}
 	return $out . '</svg>';
 }
+
+/**
+ * Logo V3DP (lục giác đỏ, chữ V vàng). $with_text = true thêm chữ "V3DP" bên dưới như logo gốc
+ * (assets/img/logo-v3dp.png). Toạ độ lấy theo ảnh gốc 1680 x 1424.
+ */
+function ndh_logo_svg( $with_text = true, $class = 'v3dp-logo' ) {
+	$box  = $with_text ? '320 84 1040 1266' : '320 84 1040 904';
+	$out  = '<svg class="' . esc_attr( $class ) . '" viewBox="' . $box . '" role="img" aria-label="V3DP" focusable="false">';
+	$out .= '<polygon fill="#C81E16" points="585,94 1095,94 1350,536 1095,978 585,978 330,536"/><g fill="#FFB000">';
+	foreach ( array(
+		'562,281 710,281 737,352 590,352', '970,281 1118,281 1090,352 943,352',
+		'599,375 745,375 772,447 627,447', '935,375 1081,375 1053,447 908,447',
+		'636,469 780,469 807,541 664,541', '900,469 1044,469 1016,541 873,541',
+		'673,564 816,564 840,628 864,564 1007,564 979,635 701,635',
+		'710,658 970,658 942,729 738,729', '747,752 933,752 905,824 775,824',
+	) as $pts ) {
+		$out .= '<polygon points="' . $pts . '"/>';
+	}
+	if ( $with_text ) {
+		$out .= '<text x="845" y="1335" text-anchor="middle" font-size="304" font-weight="800" textLength="871" lengthAdjust="spacingAndGlyphs" style="font-family:inherit">V3DP</text>';
+	}
+	return $out . '</g></svg>';
+}
+
+// Favicon = lục giác V3DP (khi chưa chọn "Biểu tượng trang web" trong Tuỳ biến).
+add_action( 'wp_head', function () {
+	if ( ! has_site_icon() ) {
+		printf( '<link rel="icon" type="image/svg+xml" href="%s">' . "\n", esc_url( get_template_directory_uri() . '/assets/img/logo-v3dp-mark.svg' ) );
+	}
+} );
 
 if ( class_exists( 'WooCommerce' ) ) {
 	require get_template_directory() . '/inc/woocommerce.php';

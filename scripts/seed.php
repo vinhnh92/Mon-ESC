@@ -20,7 +20,7 @@ $env = static function ( $key, $default = '' ) {
 /* ---------------------------------------------------------------- Cài đặt chung */
 
 $options = array(
-	'blogname'                                 => $env( 'SITE_TITLE', 'V3DP - Nhôm Định Hình' ),
+	'blogname'                                 => $env( 'SITE_TITLE', 'Nhôm Định Hình' ),
 	'blogdescription'                          => $env( 'SITE_TAGLINE', 'Nhôm định hình cắt – khoan – taro theo yêu cầu' ),
 	'timezone_string'                          => 'Asia/Ho_Chi_Minh',
 	'date_format'                              => 'd/m/Y',

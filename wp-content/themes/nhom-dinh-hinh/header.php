@@ -30,7 +30,7 @@
 				<?php the_custom_logo(); ?>
 			<?php else : ?>
 				<a class="site-title" href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home">
-					<span class="logo-mark"><?php echo ndh_profile_svg(); // phpcs:ignore WordPress.Security.EscapeOutput ?></span><?php bloginfo( 'name' ); ?>
+					<?php echo ndh_logo_svg(); // phpcs:ignore WordPress.Security.EscapeOutput ?><span class="site-title__name"><?php bloginfo( 'name' ); ?></span>
 				</a>
 			<?php endif; ?>
 		</div>
