@@ -52,6 +52,7 @@
 .ndh-svg-tap{font:700 11px sans-serif;fill:#b45309}
 .ndh-svg-thread{stroke:#b45309;stroke-width:1.6}
 .ndh-svg-hole{fill:#fff;stroke:#0b63ce;stroke-width:2.5}
+.ndh-svg-hole2{fill:none;stroke:#0b63ce;stroke-width:1.5;stroke-dasharray:3 2}
 .ndh-svg-hole.is-bad{stroke:#dc2626;fill:#fee2e2}
 .ndh-svg-dim{font:600 10px sans-serif;fill:#0b63ce}
 .ndh-svg-len{font:600 11px sans-serif;fill:#475569}

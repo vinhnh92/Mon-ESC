@@ -67,14 +67,20 @@
 		};
 	}
 
+	/** Số lỗ tính phí: lỗ khoan 2 mặt tính là 2 lỗ (phải khớp drill_count() bên PHP). */
+	function drillCount( spec ) {
+		return spec.holes.reduce( function ( n, h ) {
+			return n + ( String( h.face ) === '2' ? 2 : 1 );
+		}, 0 );
+	}
+
 	function calc( spec ) {
 		var parts = {
 			material: cfg.price_m * spec.len / 1000,
-			cut: cfg.cut_fee,
-			drill: spec.holes.length * cfg.drill_fee,
+			drill: drillCount( spec ) * cfg.drill_fee,
 			tap: ( ( spec.tapA ? 1 : 0 ) + ( spec.tapB ? 1 : 0 ) ) * cfg.tap_fee
 		};
-		var sum = parts.material + parts.cut + parts.drill + parts.tap;
+		var sum = parts.material + parts.drill + parts.tap;
 		return { parts: parts, total: Math.ceil( sum / 100 ) * 100 };
 	}
 
@@ -141,6 +147,9 @@
 			spec.holes.forEach( function ( h ) {
 				var x = x0 + ( x1 - x0 ) * Math.min( Math.max( h.pos / spec.len, 0 ), 1 );
 				var bad = h.el.classList.contains( 'is-invalid' );
+				if ( String( h.face ) === '2' ) {
+					svg.appendChild( el( 'circle', { cx: x, cy: ( y0 + y1 ) / 2, r: 9, class: 'ndh-svg-hole2' } ) );
+				}
 				svg.appendChild( el( 'circle', { cx: x, cy: ( y0 + y1 ) / 2, r: 5, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
 				svg.appendChild( el( 'text', { x: x, y: 70, class: 'ndh-svg-dim', 'text-anchor': 'middle' }, String( h.pos ) ) );
 			} );
@@ -157,7 +166,7 @@
 		}
 		var b = [ fmt( spec.len ) + ' mm' ];
 		if ( spec.holes.length ) {
-			b.push( spec.holes.length + ' lỗ' );
+			b.push( drillCount( spec ) + ' lỗ' );
 		}
 		var taps = [ spec.tapA && 'A ' + spec.tapA, spec.tapB && 'B ' + spec.tapB ].filter( Boolean );
 		if ( taps.length ) {
@@ -183,11 +192,10 @@
 		}
 		var r = calc( spec );
 		var rows = [
-			[ 'Nhôm ' + fmt( spec.len ) + ' mm × ' + money( cfg.price_m ) + '/m', r.parts.material ],
-			[ 'Phí cắt', r.parts.cut ]
+			[ 'Nhôm ' + fmt( spec.len ) + ' mm × ' + money( cfg.price_m ) + '/m', r.parts.material ]
 		];
 		if ( spec.holes.length ) {
-			rows.push( [ 'Khoan ' + spec.holes.length + ' lỗ', r.parts.drill ] );
+			rows.push( [ 'Khoan ' + drillCount( spec ) + ' lỗ', r.parts.drill ] );
 		}
 		var taps = ( spec.tapA ? 1 : 0 ) + ( spec.tapB ? 1 : 0 );
 		if ( taps ) {

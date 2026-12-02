@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.1.1
+ * Version:     1.2.0
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.1.1' );
+define( 'NDH_VERSION', '1.2.0' );
 
 final class NDH_Gia_Cong {
 
@@ -20,7 +20,8 @@ final class NDH_Gia_Cong {
 	const MAX_HOLES = 30;
 	/** Số loại thanh tối đa trong một lần thêm vào giỏ. */
 	const MAX_BARS = 50;
-	const FACES = array( 1 => 'Mặt 1', 2 => 'Mặt 2', 3 => 'Mặt 3', 4 => 'Mặt 4' );
+	/** Số mặt khoan: lỗ khoan xuyên suốt thanh; "2 mặt" = khoan thêm theo hướng vuông góc, tính như 2 lỗ. */
+	const FACES = array( 1 => '1 mặt', 2 => '2 mặt (×2 phí)' );
 
 	/** Thông số kỹ thuật hiển thị (meta `_ndh_{key}`). */
 	const SPECS = array(
@@ -94,7 +95,6 @@ final class NDH_Gia_Cong {
 		};
 		return array(
 			'price_m'     => $num( 'price_m', 0 ),
-			'cut_fee'     => $num( 'cut_fee', 0 ),
 			'min_len'     => (int) $num( 'min_len', 20 ),
 			'max_len'     => (int) $num( 'max_len', 6000 ),
 			'drill_fee'   => $num( 'drill_fee', 0 ),
@@ -113,11 +113,19 @@ final class NDH_Gia_Cong {
 	public static function calc( array $cfg, array $spec ) {
 		$parts = array(
 			'material' => $cfg['price_m'] * $spec['len'] / 1000,
-			'cut'      => $cfg['cut_fee'],
-			'drill'    => count( $spec['holes'] ) * $cfg['drill_fee'],
+			'drill'    => self::drill_count( $spec ) * $cfg['drill_fee'],
 			'tap'      => ( ( '' !== $spec['tap_a'] ? 1 : 0 ) + ( '' !== $spec['tap_b'] ? 1 : 0 ) ) * $cfg['tap_fee'],
 		);
 		return (float) ( ceil( array_sum( $parts ) / 100 ) * 100 );
+	}
+
+	/** Số lỗ tính phí: lỗ khoan 2 mặt tính là 2 lỗ. */
+	public static function drill_count( array $spec ) {
+		$n = 0;
+		foreach ( $spec['holes'] as $h ) {
+			$n += 2 === (int) $h['face'] ? 2 : 1;
+		}
+		return $n;
 	}
 
 	public static function admin_fields() {
@@ -130,7 +138,6 @@ final class NDH_Gia_Cong {
 		) );
 		$fields = array(
 			'_ndh_price_m'     => array( 'Đơn giá (₫/mét)', '85000' ),
-			'_ndh_cut_fee'     => array( 'Phí cắt (₫/thanh)', '5000' ),
 			'_ndh_min_len'     => array( 'Chiều dài tối thiểu (mm)', '20' ),
 			'_ndh_max_len'     => array( 'Chiều dài tối đa (mm)', '6000' ),
 			'_ndh_drill_fee'   => array( 'Phí khoan (₫/lỗ)', '3000' ),
@@ -152,7 +159,7 @@ final class NDH_Gia_Cong {
 		// phpcs:disable WordPress.Security.NonceVerification -- WooCommerce đã kiểm tra nonce khi lưu sản phẩm.
 		$product->update_meta_data( '_ndh_cut', isset( $_POST['_ndh_cut'] ) ? 'yes' : 'no' );
 		$keys = array_merge(
-			array( 'price_m', 'cut_fee', 'min_len', 'max_len', 'drill_fee', 'drill_sizes', 'tap_fee', 'tap_sizes' ),
+			array( 'price_m', 'min_len', 'max_len', 'drill_fee', 'drill_sizes', 'tap_fee', 'tap_sizes' ),
 			array_keys( self::SPECS )
 		);
 		foreach ( $keys as $key ) {
@@ -269,7 +276,7 @@ final class NDH_Gia_Cong {
 				<?php if ( $cfg['drill_sizes'] ) : ?>
 					<fieldset class="ndh-field ndh-holes">
 						<legend>Khoan lỗ <span class="ndh-fee">+<?php echo wp_kses_post( wc_price( $cfg['drill_fee'] ) ); ?>/lỗ</span></legend>
-						<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Mặt 1–4 theo chiều kim đồng hồ khi nhìn từ đầu A.</small>
+						<small>Vị trí tính từ <strong>đầu A</strong> tới tâm lỗ. Lỗ khoan xuyên suốt thanh (qua 2 vách đối diện). Chọn <strong>2 mặt</strong> để khoan thêm hướng vuông góc — tính như 2 lỗ.</small>
 						<div class="ndh-holes__list">
 							<?php foreach ( $bar['holes'] as $j => $h ) : ?>
 								<?php self::hole_row( $cfg, $i, $j, $h ); ?>
@@ -329,7 +336,7 @@ final class NDH_Gia_Cong {
 					<?php endforeach; ?>
 				</select>
 			</label>
-			<label><span>Mặt</span>
+			<label><span>Số mặt</span>
 				<select name="<?php echo esc_attr( $name ); ?>[face]" class="ndh-hole__face">
 					<?php foreach ( self::FACES as $f => $fl ) : ?>
 						<option value="<?php echo esc_attr( $f ); ?>" <?php selected( (int) $h['face'], $f ); ?>><?php echo esc_html( $fl ); ?></option>
@@ -374,7 +381,7 @@ final class NDH_Gia_Cong {
 				$holes[] = array(
 					'pos'  => round( (float) str_replace( ',', '.', (string) $h['pos'] ), 1 ),
 					'dia'  => isset( $h['dia'] ) ? sanitize_text_field( (string) $h['dia'] ) : '',
-					'face' => isset( $h['face'] ) ? (int) $h['face'] : 1,
+					'face' => isset( $h['face'] ) && 2 === (int) $h['face'] ? 2 : 1,
 				);
 			}
 		}
@@ -531,9 +538,10 @@ final class NDH_Gia_Cong {
 		if ( $spec['holes'] ) {
 			$holes = array();
 			foreach ( $spec['holes'] as $h ) {
-				$holes[] = sprintf( '%s mm (Ø%s, mặt %d)', $fmt( $h['pos'] ), $h['dia'], $h['face'] );
+				$holes[] = sprintf( '%s mm (Ø%s, %d mặt)', $fmt( $h['pos'] ), $h['dia'], $h['face'] );
 			}
-			$out['Khoan lỗ'] = count( $holes ) . ' lỗ: ' . implode( '; ', $holes );
+			$n = self::drill_count( $spec );
+			$out['Khoan lỗ'] = count( $holes ) . ' vị trí' . ( $n !== count( $holes ) ? " ({$n} lỗ)" : '' ) . ': ' . implode( '; ', $holes );
 		}
 		if ( '' !== $spec['tap_a'] ) {
 			$out['Taro đầu A'] = $spec['tap_a'];
