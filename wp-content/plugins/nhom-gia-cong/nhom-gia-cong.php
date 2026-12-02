@@ -120,7 +120,7 @@ final class NDH_Gia_Cong {
 	}
 
 	/**
-	 * Nhãn đường kính khoan. "6" → "Ø6 mm"; "6+8" → lỗ Ø6 xuyên tâm + Ø8 trên cạnh cài
+	 * Nhãn đường kính khoan. "5" → "Ø5 mm"; "5+10" → lỗ Ø5 xuyên tâm + Ø10 trên cạnh cài
 	 * (khoét rộng vách ngoài để đưa đầu bulong / lục giác vào).
 	 */
 	public static function dia_label( $d ) {
@@ -153,7 +153,7 @@ final class NDH_Gia_Cong {
 			'_ndh_min_len'     => array( 'Chiều dài tối thiểu (mm)', '20' ),
 			'_ndh_max_len'     => array( 'Chiều dài tối đa (mm)', '6000' ),
 			'_ndh_drill_fee'   => array( 'Phí khoan (₫/lỗ)', '3000' ),
-			'_ndh_drill_sizes' => array( 'Đường kính khoan (mm, cách nhau dấu phẩy; "6+8" = Ø6 xuyên tâm + Ø8 trên cạnh cài)', '6, 6+8' ),
+			'_ndh_drill_sizes' => array( 'Đường kính khoan (mm, cách nhau dấu phẩy; "5+10" = Ø5 xuyên tâm + Ø10 trên cạnh cài)', '5, 5+10' ),
 			'_ndh_tap_fee'     => array( 'Phí taro (₫/đầu)', '6000' ),
 			'_ndh_tap_sizes'   => array( 'Cỡ ren taro (cách nhau dấu phẩy, để trống nếu không taro được)', 'M5' ),
 		);
