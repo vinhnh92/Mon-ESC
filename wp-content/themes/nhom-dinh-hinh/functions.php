@@ -93,12 +93,19 @@ function ndh_logo_svg( $with_text = true, $class = 'v3dp-logo' ) {
 	return $out . '</g></svg>';
 }
 
-// Favicon = lục giác V3DP (khi chưa chọn "Biểu tượng trang web" trong Tuỳ biến).
-add_action( 'wp_head', function () {
+// Favicon = lục giác V3DP (khi chưa chọn "Biểu tượng trang web" trong Tuỳ biến) — cả site, wp-admin và trang đăng nhập.
+function ndh_favicon_tags() {
 	if ( ! has_site_icon() ) {
-		printf( '<link rel="icon" type="image/svg+xml" href="%s">' . "\n", esc_url( get_template_directory_uri() . '/assets/img/logo-v3dp-mark.svg' ) );
+		$img = get_template_directory_uri() . '/assets/img/';
+		$ver = '?v=' . NDH_THEME_VERSION;
+		printf( '<link rel="icon" type="image/png" sizes="32x32" href="%s">' . "\n", esc_url( $img . 'favicon-32.png' . $ver ) );
+		printf( '<link rel="icon" type="image/svg+xml" href="%s">' . "\n", esc_url( $img . 'logo-v3dp-mark.svg' . $ver ) );
+		printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( $img . 'apple-touch-icon.png' . $ver ) );
 	}
-} );
+}
+add_action( 'wp_head', 'ndh_favicon_tags' );
+add_action( 'admin_head', 'ndh_favicon_tags' );
+add_action( 'login_head', 'ndh_favicon_tags' );
 
 if ( class_exists( 'WooCommerce' ) ) {
 	require get_template_directory() . '/inc/woocommerce.php';

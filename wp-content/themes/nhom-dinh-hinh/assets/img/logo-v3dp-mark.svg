@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="320 84 1040 904"><polygon fill="#C81E16" points="585,94 1095,94 1350,536 1095,978 585,978 330,536"/><g fill="#FFB000"><polygon points="562,281 710,281 737,352 590,352"/><polygon points="970,281 1118,281 1090,352 943,352"/><polygon points="599,375 745,375 772,447 627,447"/><polygon points="935,375 1081,375 1053,447 908,447"/><polygon points="636,469 780,469 807,541 664,541"/><polygon points="900,469 1044,469 1016,541 873,541"/><polygon points="673,564 816,564 840,628 864,564 1007,564 979,635 701,635"/><polygon points="710,658 970,658 942,729 738,729"/><polygon points="747,752 933,752 905,824 775,824"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -98 224 196" width="1120" height="980">
+<defs><clipPath id="v"><polygon points="-60,-55 -28,-55 0,20 28,-55 60,-55 14,62 -14,62"/></clipPath></defs>
+<polygon points="110,0 55,95.3 -55,95.3 -110,0 -55,-95.3 55,-95.3" fill="#C81E14"/>
+<g clip-path="url(#v)" fill="#FFB000"><rect x="-70" y="-55" width="140" height="15.5"/><rect x="-70" y="-34.7" width="140" height="15.5"/><rect x="-70" y="-14.4" width="140" height="15.5"/><rect x="-70" y="5.9" width="140" height="15.5"/><rect x="-70" y="26.2" width="140" height="15.5"/><rect x="-70" y="46.5" width="140" height="15.5"/></g>
+</svg>
