@@ -44,6 +44,44 @@
 		return card.querySelector( sel );
 	};
 
+	/* ------------------------------------------------------------ Mã nhôm (sản phẩm đại diện nhiều mã) */
+
+	var variants = cfg.variants || [];
+	var variantOf = function ( code ) {
+		return variants.filter( function ( v ) {
+			return v.code === code;
+		} )[ 0 ] || null;
+	};
+	/** Cấu hình áp cho một thanh (giống with_variant() bên PHP). */
+	var cfgOf = function ( spec ) {
+		var v = variantOf( spec.variant );
+		return v ? { price_m: v.price_m, tap_sizes: v.tap_sizes, label: v.label } : { price_m: cfg.price_m, tap_sizes: cfg.tap_sizes, label: '' };
+	};
+	/** Đổi mã: dựng lại danh sách cỡ taro theo mã, giữ cỡ đang chọn nếu mã mới vẫn có; hiện thông số mã. */
+	function syncVariant( card ) {
+		var sel = q( card, '.ndh-variant' );
+		if ( ! sel ) {
+			return;
+		}
+		var v = variantOf( sel.value );
+		var info = q( card, '.ndh-variant__info' );
+		if ( info ) {
+			info.textContent = v ? [ v.slot && 'Rãnh ' + v.slot, v.center_hole && 'lỗ tâm ' + v.center_hole, v.finish ].filter( Boolean ).join( ' · ' ) : '';
+		}
+		card.querySelectorAll( '.ndh-tap' ).forEach( function ( t ) {
+			var keep = t.value;
+			while ( t.options.length > 1 ) {
+				t.remove( 1 );
+			}
+			( v ? v.tap_sizes : cfg.tap_sizes ).forEach( function ( s ) {
+				t.add( new Option( s, s ) );
+			} );
+			t.value = Array.prototype.some.call( t.options, function ( o ) {
+				return o.value === keep;
+			} ) ? keep : '';
+		} );
+	}
+
 	/* ------------------------------------------------------------ Đọc & tính một thanh */
 
 	function readSpec( card ) {
@@ -59,6 +97,7 @@
 			return e ? e.value : '';
 		};
 		return {
+			variant: val( '.ndh-variant' ),
 			len: num( val( '.ndh-len' ) ),
 			qty: Math.max( 1, parseInt( val( '.ndh-qty' ), 10 ) || 1 ),
 			holes: holes,
@@ -76,7 +115,7 @@
 
 	function calc( spec ) {
 		var parts = {
-			material: cfg.price_m * spec.len / 1000,
+			material: cfgOf( spec ).price_m * spec.len / 1000,
 			drill: drillCount( spec ) * cfg.drill_fee,
 			tap: ( ( spec.tapA ? 1 : 0 ) + ( spec.tapB ? 1 : 0 ) ) * cfg.tap_fee
 		};
@@ -180,6 +219,9 @@
 			return 'chưa nhập chiều dài';
 		}
 		var b = [ fmt( spec.len ) + ' mm' ];
+		if ( variants.length ) {
+			b.unshift( cfgOf( spec ).label );
+		}
 		if ( spec.holes.length ) {
 			b.push( drillCount( spec ) + ' lỗ' );
 		}
@@ -207,7 +249,7 @@
 		}
 		var r = calc( spec );
 		var rows = [
-			[ 'Nhôm ' + fmt( spec.len ) + ' mm × ' + money( cfg.price_m ) + '/m', r.parts.material ]
+			[ 'Nhôm ' + ( variants.length ? cfgOf( spec ).label + ' ' : '' ) + fmt( spec.len ) + ' mm × ' + money( cfgOf( spec ).price_m ) + '/m', r.parts.material ]
 		];
 		if ( spec.holes.length ) {
 			rows.push( [ 'Khoan ' + drillCount( spec ) + ' lỗ', r.parts.drill ] );
@@ -242,7 +284,7 @@
 		results.forEach( function ( r ) {
 			var d = document.createElement( 'div' );
 			d.innerHTML = '<span></span><span></span>';
-			d.children[ 0 ].textContent = 'Thanh ' + r.n + ': ' + ( r.spec.len ? fmt( r.spec.len ) + ' mm × ' + r.spec.qty : 'chưa nhập' );
+			d.children[ 0 ].textContent = 'Thanh ' + r.n + ': ' + ( variants.length ? cfgOf( r.spec ).label + ' ' : '' ) + ( r.spec.len ? fmt( r.spec.len ) + ' mm × ' + r.spec.qty : 'chưa nhập' );
 			d.children[ 1 ].textContent = r.errs.length ? '—' : money( r.total );
 			setRows.appendChild( d );
 			sum += r.total;
@@ -289,6 +331,10 @@
 		var card = wrap.firstChild;
 		card.setAttribute( 'data-b', b );
 		if ( from ) {
+			if ( q( from, '.ndh-variant' ) ) {
+				q( card, '.ndh-variant' ).value = q( from, '.ndh-variant' ).value;
+			}
+			syncVariant( card );
 			[ '.ndh-len', '.ndh-qty', '.ndh-tap-a', '.ndh-tap-b', '.ndh-note' ].forEach( function ( sel ) {
 				var src = q( from, sel ), dst = q( card, sel );
 				if ( src && dst ) {
@@ -322,6 +368,11 @@
 			}
 		} );
 		var card = newCard( null );
+		var last = cards()[ cards().length - 1 ];
+		if ( last && q( last, '.ndh-variant' ) ) {
+			q( card, '.ndh-variant' ).value = q( last, '.ndh-variant' ).value; // thanh mới cùng mã với thanh trước
+		}
+		syncVariant( card );
 		barsEl.appendChild( card );
 		updateAll();
 		q( card, '.ndh-len' ).focus();
@@ -376,7 +427,13 @@
 	} );
 
 	root.addEventListener( 'input', updateAll );
-	root.addEventListener( 'change', updateAll );
+	root.addEventListener( 'change', function ( e ) {
+		if ( e.target.classList.contains( 'ndh-variant' ) ) {
+			syncVariant( e.target.closest( '.ndh-bar-card' ) );
+		}
+		updateAll();
+	} );
+	cards().forEach( syncVariant );
 
 	// Chỉ gửi khi mọi thanh đều hợp lệ; thanh sai (kể cả đang thu gọn) được mở ra và cuộn tới.
 	if ( form ) {

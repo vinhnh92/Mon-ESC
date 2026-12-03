@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nhôm Gia Công
  * Description: Bán nhôm định hình cắt theo chiều dài (mm), khoan lỗ theo vị trí, taro ren hai đầu — tự tính giá, lưu thông số gia công vào đơn hàng. Kèm checkout kiểu Việt Nam và nút gọi/Zalo.
- * Version:     1.3.0
+ * Version:     1.4.0
  * Author:      V3DP
  * Text Domain: nhom-gia-cong
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_VERSION', '1.3.0' );
+define( 'NDH_VERSION', '1.4.0' );
 
 final class NDH_Gia_Cong {
 
@@ -84,6 +84,48 @@ final class NDH_Gia_Cong {
 		return $product && 'yes' === $product->get_meta( '_ndh_cut' );
 	}
 
+	/**
+	 * Các mã nhôm của một sản phẩm đại diện (meta `_ndh_variants`), mỗi dòng:
+	 * mã | tên | đơn giá/m | cỡ taro (phẩy) | rãnh | lỗ tâm | bề mặt
+	 * Trả về mảng theo mã; rỗng nếu sản phẩm chỉ có một loại thanh.
+	 */
+	public static function variants( $product ) {
+		$out = array();
+		foreach ( preg_split( '/\R/', (string) $product->get_meta( '_ndh_variants' ) ) as $line ) {
+			$f = array_map( 'trim', explode( '|', $line ) );
+			if ( count( $f ) < 3 || '' === $f[0] ) {
+				continue;
+			}
+			$f = array_pad( $f, 7, '' );
+			$out[ $f[0] ] = array(
+				'code'        => $f[0],
+				'label'       => '' !== $f[1] ? $f[1] : $f[0],
+				'price_m'     => (float) $f[2],
+				'tap_sizes'   => array_values( array_filter( array_map( 'trim', explode( ',', $f[3] ) ), 'strlen' ) ),
+				'slot'        => $f[4],
+				'center_hole' => $f[5],
+				'finish'      => $f[6],
+			);
+		}
+		return $out;
+	}
+
+	/** Cấu hình áp cho một thanh: nếu sản phẩm có nhiều mã, lấy đơn giá & cỡ taro của mã đã chọn. */
+	public static function with_variant( array $cfg, array $spec ) {
+		if ( empty( $cfg['variants'] ) ) {
+			return $cfg;
+		}
+		foreach ( $cfg['variants'] as $v ) {
+			if ( isset( $spec['variant'] ) && $v['code'] === $spec['variant'] ) {
+				$cfg['price_m']   = $v['price_m'];
+				$cfg['tap_sizes'] = $v['tap_sizes'];
+				$cfg['variant']   = $v;
+				return $cfg;
+			}
+		}
+		return $cfg;
+	}
+
 	/** Đọc cấu hình gia công của sản phẩm. */
 	public static function config( $product ) {
 		$num  = static function ( $key, $default ) use ( $product ) {
@@ -93,7 +135,7 @@ final class NDH_Gia_Cong {
 		$list = static function ( $key ) use ( $product ) {
 			return array_values( array_filter( array_map( 'trim', explode( ',', (string) $product->get_meta( "_ndh_{$key}" ) ) ), 'strlen' ) );
 		};
-		return array(
+		$cfg = array(
 			'price_m'     => $num( 'price_m', 0 ),
 			'min_len'     => (int) $num( 'min_len', 20 ),
 			'max_len'     => (int) $num( 'max_len', 6000 ),
@@ -103,7 +145,14 @@ final class NDH_Gia_Cong {
 			'tap_sizes'   => $list( 'tap_sizes' ),
 			'edge_min'    => self::EDGE_MIN,
 			'max_holes'   => self::MAX_HOLES,
+			'variants'    => array_values( self::variants( $product ) ),
 		);
+		if ( $cfg['variants'] ) {
+			// Giá hiển thị "từ …/mét"; ô taro hiện nếu có mã nào taro được.
+			$cfg['price_m']   = min( wp_list_pluck( $cfg['variants'], 'price_m' ) );
+			$cfg['tap_sizes'] = array_values( array_unique( array_merge( ...wp_list_pluck( $cfg['variants'], 'tap_sizes' ) ) ) );
+		}
+		return $cfg;
 	}
 
 	/**
@@ -111,6 +160,7 @@ final class NDH_Gia_Cong {
 	 * Công thức phải khớp với hàm calc() trong configurator.js.
 	 */
 	public static function calc( array $cfg, array $spec ) {
+		$cfg   = self::with_variant( $cfg, $spec );
 		$parts = array(
 			'material' => $cfg['price_m'] * $spec['len'] / 1000,
 			'drill'    => self::drill_count( $spec ) * $cfg['drill_fee'],
@@ -160,6 +210,14 @@ final class NDH_Gia_Cong {
 		foreach ( $fields as $id => $f ) {
 			woocommerce_wp_text_input( array( 'id' => $id, 'label' => $f[0], 'placeholder' => $f[1] ) );
 		}
+		woocommerce_wp_textarea_input( array(
+			'id'          => '_ndh_variants',
+			'label'       => 'Mã nhôm (nhiều loại)',
+			'placeholder' => "2020-B | 2020 bạc | 45000 | M6 | 6,3 mm | Ø5,2 (taro M6) | Anod bạc\n2020-D | 2020 đen | 55000 | M6 | 6,3 mm | Ø5,2 (taro M6) | Anod đen",
+			'description' => 'Mỗi dòng một mã: mã | tên | đơn giá/m | cỡ taro | rãnh | lỗ tâm | bề mặt. Khách chọn mã cho từng thanh; giá và cỡ taro theo mã. Để trống nếu sản phẩm chỉ có một loại.',
+			'rows'        => 5,
+			'style'       => 'height:8em',
+		) );
 		echo '</div><div class="options_group"><p class="form-field"><strong>Thông số kỹ thuật</strong></p>';
 		foreach ( self::SPECS as $key => $label ) {
 			woocommerce_wp_text_input( array( 'id' => "_ndh_{$key}", 'label' => $label ) );
@@ -179,7 +237,14 @@ final class NDH_Gia_Cong {
 				$product->update_meta_data( "_ndh_{$key}", sanitize_text_field( wp_unslash( $_POST[ "_ndh_{$key}" ] ) ) );
 			}
 		}
+		if ( isset( $_POST['_ndh_variants'] ) ) {
+			$product->update_meta_data( '_ndh_variants', sanitize_textarea_field( wp_unslash( $_POST['_ndh_variants'] ) ) );
+		}
 		// phpcs:enable
+		$variants = self::variants( $product );
+		if ( $variants ) {
+			$product->update_meta_data( '_ndh_price_m', (string) min( wp_list_pluck( $variants, 'price_m' ) ) );
+		}
 		if ( self::is_cut( $product ) && (float) $product->get_meta( '_ndh_price_m' ) > 0 ) {
 			$product->set_regular_price( (string) (float) $product->get_meta( '_ndh_price_m' ) );
 			$product->set_sale_price( '' );
@@ -199,8 +264,9 @@ final class NDH_Gia_Cong {
 
 	public static function price_html( $html, $product ) {
 		if ( self::is_cut( $product ) ) {
-			$cfg = self::config( $product );
-			return wc_price( $cfg['price_m'] ) . '<span class="ndh-unit">/mét</span>';
+			$cfg  = self::config( $product );
+			$from = $cfg['variants'] && count( array_unique( wp_list_pluck( $cfg['variants'], 'price_m' ) ) ) > 1;
+			return ( $from ? '<span class="ndh-unit">Từ </span>' : '' ) . wc_price( $cfg['price_m'] ) . '<span class="ndh-unit">/mét</span>';
 		}
 		return $html;
 	}
@@ -246,13 +312,21 @@ final class NDH_Gia_Cong {
 	}
 
 	private static function empty_bar() {
-		return array( 'len' => 0, 'holes' => array(), 'tap_a' => '', 'tap_b' => '', 'note' => '', 'qty' => 1 );
+		return array( 'variant' => '', 'len' => 0, 'holes' => array(), 'tap_a' => '', 'tap_b' => '', 'note' => '', 'qty' => 1 );
 	}
 
 	/** Một bảng thông số = một loại thanh. $i là chỉ số trong tên trường (hoặc '__b__' trong mẫu). */
 	private static function bar_card( $cfg, $i, $bar ) {
-		$name = "ndh_bars[{$i}]";
-		$id   = "ndh_{$i}";
+		$name     = "ndh_bars[{$i}]";
+		$id       = "ndh_{$i}";
+		$variants = $cfg['variants'];
+		if ( $variants ) {
+			$codes = wp_list_pluck( $variants, 'code' );
+			if ( ! in_array( $bar['variant'], $codes, true ) ) {
+				$bar['variant'] = $codes[0];
+			}
+			$cfg = self::with_variant( $cfg, $bar ); // Ô taro theo mã đang chọn.
+		}
 		?>
 		<section class="ndh-bar-card">
 			<div class="ndh-bar-card__head">
@@ -266,6 +340,17 @@ final class NDH_Gia_Cong {
 				<button type="button" class="ndh-bar-card__remove" title="Xoá thanh này" aria-label="Xoá thanh này">×</button>
 			</div>
 			<div class="ndh-bar-card__body">
+				<?php if ( $variants ) : ?>
+					<div class="ndh-field ndh-field--variant">
+						<label for="<?php echo esc_attr( $id ); ?>_variant">Mã nhôm <abbr class="required" title="bắt buộc">*</abbr></label>
+						<select id="<?php echo esc_attr( $id ); ?>_variant" class="ndh-variant" name="<?php echo esc_attr( $name ); ?>[variant]">
+							<?php foreach ( $variants as $v ) : ?>
+								<option value="<?php echo esc_attr( $v['code'] ); ?>" <?php selected( $bar['variant'], $v['code'] ); ?>><?php echo esc_html( $v['label'] . ' — ' . wp_strip_all_tags( wc_price( $v['price_m'] ) ) . '/m' ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<small class="ndh-variant__info"></small>
+					</div>
+				<?php endif; ?>
 				<div class="ndh-bar-card__row">
 					<div class="ndh-field">
 						<label for="<?php echo esc_attr( $id ); ?>_len">Chiều dài cắt (mm) <abbr class="required" title="bắt buộc">*</abbr></label>
@@ -404,6 +489,7 @@ final class NDH_Gia_Cong {
 			return isset( $raw[ $key ] ) && is_scalar( $raw[ $key ] ) ? sanitize_text_field( (string) $raw[ $key ] ) : '';
 		};
 		return array(
+			'variant' => $text( 'variant' ),
 			'len'   => round( (float) str_replace( ',', '.', $text( 'len' ) ), 1 ),
 			'holes' => $holes,
 			'tap_a' => $text( 'tap_a' ),
@@ -422,6 +508,12 @@ final class NDH_Gia_Cong {
 	/** Trả về danh sách lỗi (rỗng nếu hợp lệ). */
 	public static function errors( array $cfg, array $spec ) {
 		$err = array();
+		if ( $cfg['variants'] ) {
+			$cfg = self::with_variant( $cfg, $spec );
+			if ( empty( $cfg['variant'] ) ) {
+				$err[] = 'Chưa chọn mã nhôm.';
+			}
+		}
 		if ( $spec['len'] < $cfg['min_len'] || $spec['len'] > $cfg['max_len'] ) {
 			$err[] = sprintf( 'Chiều dài phải từ %s đến %s mm.', number_format_i18n( $cfg['min_len'] ), number_format_i18n( $cfg['max_len'] ) );
 		}
@@ -476,6 +568,16 @@ final class NDH_Gia_Cong {
 			wc_add_notice( $e, 'error' );
 		}
 		if ( $passed && ! $errors ) {
+			foreach ( $bars as &$bar ) {
+				// Lưu tên mã vào thông số để giỏ hàng / đơn hàng ghi rõ "Mã nhôm".
+				$vc = self::with_variant( $cfg, $bar );
+				if ( ! empty( $vc['variant'] ) ) {
+					$bar['variant_name'] = $vc['variant']['label'];
+				} else {
+					unset( $bar['variant'] );
+				}
+			}
+			unset( $bar );
 			self::$pending = array( 'product' => (int) $product_id, 'bars' => $bars );
 		}
 		return $passed && ! $errors;
@@ -546,7 +648,11 @@ final class NDH_Gia_Cong {
 		$fmt = static function ( $n ) {
 			return rtrim( rtrim( number_format( (float) $n, 1, ',', '.' ), '0' ), ',' );
 		};
-		$out = array( 'Chiều dài' => $fmt( $spec['len'] ) . ' mm' );
+		$out = array();
+		if ( ! empty( $spec['variant_name'] ) ) {
+			$out['Mã nhôm'] = $spec['variant_name'];
+		}
+		$out['Chiều dài'] = $fmt( $spec['len'] ) . ' mm';
 		if ( $spec['holes'] ) {
 			$holes = array();
 			foreach ( $spec['holes'] as $h ) {
@@ -614,6 +720,17 @@ final class NDH_Gia_Cong {
 						printf( '<tr><th>%s</th><td>%s</td></tr>', esc_html( $l ), esc_html( $v ) );
 					}
 					echo '</tbody></table>';
+					$variants = self::variants( $product );
+					if ( $variants ) {
+						echo '<h3>Các mã nhôm</h3><div class="ndh-variants-wrap"><table class="shop_table ndh-variants"><thead><tr><th>Mã</th><th>Rãnh</th><th>Lỗ tâm</th><th>Bề mặt</th><th>Đơn giá</th></tr></thead><tbody>';
+						foreach ( $variants as $v ) {
+							printf(
+								'<tr><td><strong>%s</strong></td><td>%s</td><td>%s</td><td>%s</td><td>%s/m</td></tr>',
+								esc_html( $v['label'] ), esc_html( $v['slot'] ), esc_html( $v['center_hole'] ), esc_html( $v['finish'] ), wp_kses_post( wc_price( $v['price_m'] ) )
+							);
+						}
+						echo '</tbody></table></div>';
+					}
 				},
 			);
 		}
