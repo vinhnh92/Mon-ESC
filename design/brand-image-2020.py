@@ -7,6 +7,8 @@ F = 'C:/Windows/Fonts/'
 def font(name, size): return ImageFont.truetype(F + name, size)
 
 base = Image.open(src).convert('RGB')
+if base.size != (800, 800):  # ảnh 1440px cùng bố cục -> đưa về 800px
+    base = base.resize((800, 800), Image.LANCZOS)
 W, H = base.size
 S = 3  # supersample for clean edges
 im = base.resize((W * S, H * S), Image.LANCZOS)
@@ -62,7 +64,7 @@ for x0, x1 in ((400 - tw/2 - 150, 400 - tw/2 - 30), (400 + tw/2 + 30, 400 + tw/2
 
 # ---- bottom spec line
 d.rectangle(R(0, 692, W, H), fill=WHITE)
-spec = 'Mã: 2020 (EU)    Thành dày: 1,5 mm    Trọng lượng: 0,47 kg/m'
+spec = sys.argv[3] if len(sys.argv) > 3 else 'Mã: 2020 (EU)    Thành dày: 1,5 mm    Trọng lượng: 0,47 kg/m'
 center(spec, fit(spec, 'segoeui.ttf', 28, 740), 400, 726, (20, 20, 20))
 d.rectangle(R(330, 770, 470, 773), fill=RED)
 
