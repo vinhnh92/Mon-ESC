@@ -57,6 +57,14 @@
 		var v = variantOf( spec.variant );
 		return v ? { price_m: v.price_m, tap_sizes: v.tap_sizes, label: v.label } : { price_m: cfg.price_m, tap_sizes: cfg.tap_sizes, label: '' };
 	};
+	/** Lỗ chỉ khoan ở Mặt 2 (mặt hẹp, 1 rãnh): khoá ô chọn rãnh. */
+	function syncSlot( row ) {
+		var s = row && row.querySelector( '.ndh-hole__slot' );
+		if ( s ) {
+			s.disabled = row.querySelector( '.ndh-hole__face' ).value === '2';
+		}
+	}
+
 	/** Đổi mã: dựng lại danh sách cỡ taro theo mã, giữ cỡ đang chọn nếu mã mới vẫn có; hiện thông số mã. */
 	function syncVariant( card ) {
 		var sel = q( card, '.ndh-variant' );
@@ -89,7 +97,8 @@
 		card.querySelectorAll( '.ndh-hole' ).forEach( function ( row ) {
 			var pos = row.querySelector( '.ndh-hole__pos' );
 			if ( pos.value !== '' ) {
-				holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value, dia: String( ( row.querySelector( 'select[name*="[dia]"]' ) || {} ).value || '' ) } );
+				var slotSel = row.querySelector( '.ndh-hole__slot' );
+				holes.push( { el: pos, pos: num( pos.value ), face: row.querySelector( '.ndh-hole__face' ).value, slot: slotSel && ! slotSel.disabled ? slotSel.value : '1', dia: String( ( row.querySelector( 'select[name*="[dia]"]' ) || {} ).value || '' ) } );
 			}
 		} );
 		var val = function ( sel ) {
@@ -102,22 +111,42 @@
 			qty: Math.max( 1, parseInt( val( '.ndh-qty' ), 10 ) || 1 ),
 			holes: holes,
 			tapA: val( '.ndh-tap-a' ),
-			tapB: val( '.ndh-tap-b' )
+			tapB: val( '.ndh-tap-b' ),
+			holeA: val( '.ndh-taphole-a' ) || '1',
+			holeB: val( '.ndh-taphole-b' ) || '1'
 		};
 	}
 
-	/** Số lỗ tính phí: lỗ khoan cả 2 mặt tính là 2 lỗ (phải khớp drill_count() bên PHP). */
+	/**
+	 * Số lỗ tính phí (phải khớp drill_count() bên PHP): "Cả 2 mặt" = Mặt 1 + Mặt 2;
+	 * trên Mặt 1 của thanh 2 rãnh, "Cả 2 rãnh" = 2 lỗ.
+	 */
 	function drillCount( spec ) {
 		return spec.holes.reduce( function ( n, h ) {
-			return n + ( String( h.face ) === '3' ? 2 : 1 );
+			var f = String( h.face );
+			return n + ( f !== '2' ? ( String( h.slot ) === '3' ? 2 : 1 ) : 0 ) + ( f !== '1' ? 1 : 0 );
 		}, 0 );
 	}
+
+	/** Số lỗ taro tính phí: mỗi đầu 1 lỗ, "Cả 2 lỗ" tâm = 2 (khớp tap_count() bên PHP). */
+	function tapCount( spec ) {
+		var one = function ( size, hole ) {
+			return size ? ( cfg.slots > 1 && String( hole ) === '3' ? 2 : 1 ) : 0;
+		};
+		return one( spec.tapA, spec.holeA ) + one( spec.tapB, spec.holeB );
+	}
+
+	var CORE = { '1': 'lỗ 1', '2': 'lỗ 2', '3': '2 lỗ' };
+	/** "M6" hoặc "M6 lỗ 1" (thanh 2 rãnh). */
+	var tapText = function ( size, hole ) {
+		return size + ( cfg.slots > 1 ? ' ' + CORE[ String( hole ) ] : '' );
+	};
 
 	function calc( spec ) {
 		var parts = {
 			material: cfgOf( spec ).price_m * spec.len / 1000,
 			drill: drillCount( spec ) * cfg.drill_fee,
-			tap: ( ( spec.tapA ? 1 : 0 ) + ( spec.tapB ? 1 : 0 ) ) * cfg.tap_fee
+			tap: tapCount( spec ) * cfg.tap_fee
 		};
 		var sum = parts.material + parts.drill + parts.tap;
 		return { parts: parts, total: Math.ceil( sum / 100 ) * 100 };
@@ -170,21 +199,25 @@
 			svg.removeChild( svg.firstChild );
 		}
 		var x0 = 66, x1 = 334;
-		var view = function ( oy, title, holes ) {
-			var y0 = oy + 20, y1 = oy + 42, cy = ( y0 + y1 ) / 2;
+		// slots: số rãnh trên mặt đang vẽ (Mặt 1 của thanh 2040 có 2 rãnh).
+		var view = function ( oy, title, holes, slots ) {
+			var y0 = oy + ( slots > 1 ? 17 : 20 ), y1 = oy + ( slots > 1 ? 45 : 42 ), cy = ( y0 + y1 ) / 2;
+			var lanes = slots > 1 ? { '1': [ cy - 6 ], '2': [ cy + 6 ], '3': [ cy - 6, cy + 6 ] } : null;
 			svg.appendChild( el( 'text', { x: 2, y: cy + 5, class: 'ndh-svg-face' }, title ) );
 			svg.appendChild( el( 'rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 2, class: 'ndh-svg-bar' } ) );
-			svg.appendChild( el( 'line', { x1: x0, y1: cy, x2: x1, y2: cy, class: 'ndh-svg-slot' } ) );
+			( lanes ? [ cy - 6, cy + 6 ] : [ cy ] ).forEach( function ( ly ) {
+				svg.appendChild( el( 'line', { x1: x0, y1: ly, x2: x1, y2: ly, class: 'ndh-svg-slot' } ) );
+			} );
 			svg.appendChild( el( 'text', { x: x0 - 6, y: cy + 5, class: 'ndh-svg-end', 'text-anchor': 'end' }, 'A' ) );
 			svg.appendChild( el( 'text', { x: x1 + 6, y: cy + 5, class: 'ndh-svg-end' }, 'B' ) );
-			[ [ spec.tapA, x0, 1, 'start' ], [ spec.tapB, x1, -1, 'end' ] ].forEach( function ( t ) {
+			[ [ spec.tapA, x0, 1, 'start', spec.holeA ], [ spec.tapB, x1, -1, 'end', spec.holeB ] ].forEach( function ( t ) {
 				if ( ! t[ 0 ] ) {
 					return;
 				}
 				for ( var i = 0; i < 4; i++ ) {
 					svg.appendChild( el( 'line', { x1: t[ 1 ] + t[ 2 ] * ( 3 + i * 4 ), y1: y0 + 5, x2: t[ 1 ] + t[ 2 ] * ( 7 + i * 4 ), y2: y1 - 5, class: 'ndh-svg-thread' } ) );
 				}
-				svg.appendChild( el( 'text', { x: t[ 1 ], y: oy + 15, class: 'ndh-svg-tap', 'text-anchor': t[ 3 ] }, t[ 0 ] ) );
+				svg.appendChild( el( 'text', { x: t[ 1 ], y: oy + 13, class: 'ndh-svg-tap', 'text-anchor': t[ 3 ] }, tapText( t[ 0 ], t[ 4 ] ) ) );
 			} );
 			if ( ! spec.len ) {
 				return;
@@ -195,10 +228,13 @@
 			holes.forEach( function ( h ) {
 				var x = x0 + ( x1 - x0 ) * Math.min( Math.max( h.pos / spec.len, 0 ), 1 );
 				var bad = h.el.classList.contains( 'is-invalid' );
-				if ( h.dia.indexOf( '+' ) > -1 ) {
-					svg.appendChild( el( 'circle', { cx: x, cy: cy, r: 7, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
-				}
-				svg.appendChild( el( 'circle', { cx: x, cy: cy, r: 4.5, class: bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole' } ) );
+				var cls = bad ? 'ndh-svg-hole is-bad' : 'ndh-svg-hole';
+				( lanes ? lanes[ String( h.slot ) ] || lanes[ '1' ] : [ cy ] ).forEach( function ( hy ) {
+					if ( h.dia.indexOf( '+' ) > -1 ) {
+						svg.appendChild( el( 'circle', { cx: x, cy: hy, r: lanes ? 5.5 : 7, class: cls } ) );
+					}
+					svg.appendChild( el( 'circle', { cx: x, cy: hy, r: lanes ? 3.5 : 4.5, class: cls } ) );
+				} );
 				svg.appendChild( el( 'text', { x: x, y: y1 + 15, class: 'ndh-svg-dim', 'text-anchor': 'middle' }, String( h.pos ) ) );
 			} );
 		};
@@ -207,8 +243,10 @@
 				return String( h.face ) === face || String( h.face ) === '3';
 			} );
 		};
-		view( 0, 'Mặt 1', on( '1' ) );
-		view( 68, 'Mặt 2', on( '2' ) );
+		view( 0, 'Mặt 1', on( '1' ), cfg.slots );
+		view( 68, 'Mặt 2', on( '2' ).map( function ( h ) {
+			return Object.assign( {}, h, { slot: '1' } ); // Mặt 2 (mặt hẹp) chỉ có 1 rãnh
+		} ), 1 );
 		svg.appendChild( el( 'text', { x: 180, y: 148, class: 'ndh-svg-len', 'text-anchor': 'middle' },
 			spec.len > 0 ? 'L = ' + spec.len + ' mm · Mặt 2 vuông góc Mặt 1' : 'Nhập chiều dài để xem sơ đồ' ) );
 	}
@@ -225,7 +263,7 @@
 		if ( spec.holes.length ) {
 			b.push( drillCount( spec ) + ' lỗ' );
 		}
-		var taps = [ spec.tapA && 'A ' + spec.tapA, spec.tapB && 'B ' + spec.tapB ].filter( Boolean );
+		var taps = [ spec.tapA && 'A ' + tapText( spec.tapA, spec.holeA ), spec.tapB && 'B ' + tapText( spec.tapB, spec.holeB ) ].filter( Boolean );
 		if ( taps.length ) {
 			b.push( 'taro ' + taps.join( ', ' ) );
 		}
@@ -254,9 +292,9 @@
 		if ( spec.holes.length ) {
 			rows.push( [ 'Khoan ' + drillCount( spec ) + ' lỗ', r.parts.drill ] );
 		}
-		var taps = ( spec.tapA ? 1 : 0 ) + ( spec.tapB ? 1 : 0 );
+		var taps = tapCount( spec );
 		if ( taps ) {
-			rows.push( [ 'Taro ' + taps + ' đầu', r.parts.tap ] );
+			rows.push( [ 'Taro ' + taps + ( cfg.slots > 1 ? ' lỗ' : ' đầu' ), r.parts.tap ] );
 		}
 		rows.forEach( function ( row ) {
 			var d = document.createElement( 'div' );
@@ -319,7 +357,11 @@
 			row.querySelector( '.ndh-hole__pos' ).value = values.pos;
 			row.querySelectorAll( 'select' )[ 0 ].value = values.dia;
 			row.querySelector( '.ndh-hole__face' ).value = values.face;
-		}
+				if ( row.querySelector( '.ndh-hole__slot' ) && values.slot ) {
+					row.querySelector( '.ndh-hole__slot' ).value = values.slot;
+				}
+			}
+			syncSlot( row );
 		list.appendChild( row );
 		return row;
 	}
@@ -335,7 +377,7 @@
 				q( card, '.ndh-variant' ).value = q( from, '.ndh-variant' ).value;
 			}
 			syncVariant( card );
-			[ '.ndh-len', '.ndh-qty', '.ndh-tap-a', '.ndh-tap-b', '.ndh-note' ].forEach( function ( sel ) {
+			[ '.ndh-len', '.ndh-qty', '.ndh-tap-a', '.ndh-tap-b', '.ndh-taphole-a', '.ndh-taphole-b', '.ndh-note' ].forEach( function ( sel ) {
 				var src = q( from, sel ), dst = q( card, sel );
 				if ( src && dst ) {
 					dst.value = src.value;
@@ -345,7 +387,8 @@
 				addHole( card, {
 					pos: row.querySelector( '.ndh-hole__pos' ).value,
 					dia: row.querySelectorAll( 'select' )[ 0 ].value,
-					face: row.querySelector( '.ndh-hole__face' ).value
+					face: row.querySelector( '.ndh-hole__face' ).value,
+					slot: ( row.querySelector( '.ndh-hole__slot' ) || {} ).value
 				} );
 			} );
 		}
@@ -417,7 +460,7 @@
 			q( card, '.ndh-holes__list' ).innerHTML = '';
 			for ( var i = 0; i < n; i++ ) {
 				var p = n === 1 ? len / 2 : m + i * ( len - 2 * m ) / ( n - 1 );
-				addHole( card, { pos: Math.round( p * 2 ) / 2, dia: cfg.drill_sizes[ 0 ], face: 1 } );
+				addHole( card, { pos: Math.round( p * 2 ) / 2, dia: cfg.drill_sizes[ 0 ], face: 1, slot: 1 } );
 			}
 			updateAll();
 		} else if ( t.classList.contains( 'ndh-hole__remove' ) ) {
@@ -431,9 +474,13 @@
 		if ( e.target.classList.contains( 'ndh-variant' ) ) {
 			syncVariant( e.target.closest( '.ndh-bar-card' ) );
 		}
+		if ( e.target.classList.contains( 'ndh-hole__face' ) ) {
+			syncSlot( e.target.closest( '.ndh-hole' ) );
+		}
 		updateAll();
 	} );
 	cards().forEach( syncVariant );
+	root.querySelectorAll( '.ndh-bars .ndh-hole' ).forEach( syncSlot );
 
 	// Chỉ gửi khi mọi thanh đều hợp lệ; thanh sai (kể cả đang thu gọn) được mở ra và cuộn tới.
 	if ( form ) {

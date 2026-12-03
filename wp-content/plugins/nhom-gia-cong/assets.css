@@ -65,6 +65,12 @@
 .ndh-hole label:nth-child(2){grid-area:dia}
 .ndh-hole label:nth-child(3){grid-area:face}
 .ndh-hole__remove{grid-area:rm}
+.ndh-hole--slots{grid-template-areas:"pos face rm" "dia slot slot"}
+.ndh-hole label:nth-child(4){grid-area:slot}
+.ndh-hole select:disabled{opacity:.45}
+.ndh-tap-end{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:.5rem}
+.ndh-taps__grid:has(.ndh-taphole){grid-template-columns:1fr}
+.ndh-tap-end label{display:grid;gap:.2rem;font-size:.85rem;font-weight:600;color:#475569}
 .ndh-hole input,.ndh-hole select{padding:.45rem .5rem !important}
 .ndh-hole input.is-invalid{border-color:#dc2626;background:#fef2f2}
 .ndh-hole__remove{width:34px;height:34px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;font-size:1.2rem;line-height:1;cursor:pointer;color:#64748b}

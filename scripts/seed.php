@@ -248,6 +248,12 @@ if ( '1' === $env( 'SEED_DEMO', '1' ) ) {
 2020-D | 2020 đen | 55000 | M6 | 6,3 mm | Ø5,2 (taro M6) | Anod đen
 2020V-B | 2020 rãnh V bạc | 45000 | M5 | 6,2 mm | Ø4,3 (taro M5) | Anod bạc
 2020V-D | 2020 rãnh V đen | 55000 | M5 | 6,2 mm | Ø4,3 (taro M5) | Anod đen" ),
+		// 2040: 2 rãnh trên mặt rộng (cột 18 = số rãnh) — khách chọn khoan rãnh nào, taro lỗ tâm nào.
+		array( 'NDH-2040', 'Nhôm định hình 2040', '2040', 2, false, 80000, 5000, 3000, '5, 5+10', 6000, 'M6, M5', '20 x 40 mm (2 rãnh mặt rộng)', '6,3 mm (rãnh V: 6,2 mm)', '2 x Ø5,2 taro M6 (rãnh V: Ø4,3 taro M5)', '0,80 – 0,84', true,
+			"2040-B | 2040 bạc | 80000 | M6 | 6,3 mm | 2 x Ø5,2 (taro M6) | Anod bạc
+2040-D | 2040 đen | 95000 | M6 | 6,3 mm | 2 x Ø5,2 (taro M6) | Anod đen
+2040V-B | 2040 rãnh V bạc | 80000 | M5 | 6,2 mm | 2 x Ø4,3 (taro M5) | Anod bạc
+2040V-D | 2040 rãnh V đen | 95000 | M5 | 6,2 mm | 2 x Ø4,3 (taro M5) | Anod đen", 2 ),
 		array( 'NDH-3030-B', 'Nhôm định hình 3030 bạc', '3030', 1, false, 75000, 6000, 3000, '6.8, 9', 6000, 'M8', '30 x 30 mm', '8 mm', 'Ø6,8 (taro M8)', '0,85', true ),
 		array( 'NDH-4040-B', 'Nhôm định hình 4040 bạc', '4040', 1, false, 120000, 8000, 3000, '7, 9', 6000, 'M8, M10', '40 x 40 mm', '8 mm', 'Ø8,5 (taro M10)', '1,45', true ),
 		array( 'NDH-4040-D', 'Nhôm định hình 4040 đen', '4040', 1, true, 140000, 8000, 3000, '7, 9', 6000, 'M8, M10', '40 x 40 mm', '8 mm', 'Ø8,5 (taro M10)', '1,45', false ),
@@ -278,6 +284,9 @@ if ( '1' === $env( 'SEED_DEMO', '1' ) ) {
 		);
 		foreach ( $meta as $k => $v ) {
 			$product->update_meta_data( "_ndh_{$k}", (string) $v );
+		}
+		if ( ! empty( $p[17] ) ) {
+			$product->update_meta_data( '_ndh_slots', (string) $p[17] );
 		}
 		if ( ! empty( $p[16] ) ) {
 			$product->update_meta_data( '_ndh_variants', $p[16] );
