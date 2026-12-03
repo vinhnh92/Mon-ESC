@@ -9,13 +9,23 @@ $has_wc   = class_exists( 'WooCommerce' );
 $shop_url = $has_wc ? wc_get_page_permalink( 'shop' ) : home_url( '/' );
 $guide    = get_page_by_path( 'huong-dan-dat-hang' );
 $profiles = get_term_by( 'slug', 'nhom-dinh-hinh', 'product_cat' );
+$img      = get_template_directory_uri() . '/assets/img/ung-dung/';
+// Ứng dụng khung nhôm định hình: ảnh (assets/img/ung-dung/<slug>.webp), tên, mô tả ngắn.
+$apps = array(
+	array( 'hang-rao', 'Hàng rào an toàn', 'Bao quanh robot, máy CNC, khu vực nguy hiểm.' ),
+	array( 'ban-thao-tac', 'Bàn thao tác', 'Bàn lắp ráp, bàn kiểm hàng có giá treo dụng cụ.' ),
+	array( 'khung-may', 'Khung máy', 'Khung thiết bị, giá kệ nhiều tầng có tấm lót.' ),
+	array( 'bang-tai', 'Hệ thống băng tải', 'Khung băng tải, con lăn, bàn trung chuyển.' ),
+	array( 'buong-bao-che', 'Buồng bao che', 'Vách ngăn, phòng sạch, tủ che bụi bằng mica.' ),
+	array( 'bac-thang', 'Bậc thang công nghiệp', 'Bậc lên xuống máy, sàn thao tác có lan can.' ),
+);
 ?>
 
 <section class="hero">
 	<div class="container hero__inner">
 		<div class="hero__text">
 			<p class="eyebrow">Hệ 20 • 30 • 40 • 45 — cắt theo từng mm</p>
-			<h1>Nhôm định hình<br>cắt, khoan, taro<br>theo bản vẽ của bạn.</h1>
+			<h1>Nhôm định hình<br><span class="hero__hl">cắt, khoan, taro</span><br>theo bản vẽ của bạn.</h1>
 			<p class="hero__lead">Nhập chiều dài, chọn vị trí lỗ khoan và ren taro ngay trên website — giá hiện tức thì. Đủ phụ kiện để dựng khung bàn, tủ, vỏ máy và cơ cấu cơ khí.</p>
 			<div class="hero__cta">
 				<a class="button button--lg" href="<?php echo esc_url( $profiles ? get_term_link( $profiles ) : $shop_url ); ?>">Đặt cắt nhôm</a>
@@ -24,16 +34,14 @@ $profiles = get_term_by( 'slug', 'nhom-dinh-hinh', 'product_cat' );
 				<?php endif; ?>
 			</div>
 		</div>
-		<div class="hero__visual">
-			<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-				<defs>
-					<linearGradient id="ndh-alu" x1="0" y1="0" x2="1" y2="1">
-						<stop offset="0" stop-color="#f1f5f9"/><stop offset=".45" stop-color="#94a3b8"/><stop offset=".55" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/>
-					</linearGradient>
-				</defs>
-			</svg>
-			<?php echo ndh_profile_svg( 'hero-profile' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
-			<span class="hero__badge">40×40 • rãnh 8 • lỗ tâm M8</span>
+		<div class="hero__visual hero-mosaic">
+			<?php foreach ( array_slice( $apps, 0, 3 ) as $i => $app ) : ?>
+				<figure class="hero-mosaic__item hero-mosaic__item--<?php echo (int) $i; ?>">
+					<img src="<?php echo esc_url( $img . $app[0] . '.webp' ); ?>" alt="<?php echo esc_attr( $app[1] . ' bằng nhôm định hình' ); ?>" width="422" height="405" <?php echo $i ? 'loading="lazy"' : 'fetchpriority="high"'; ?>>
+					<figcaption><?php echo esc_html( $app[1] ); ?></figcaption>
+				</figure>
+			<?php endforeach; ?>
+			<span class="hero__badge">Gia công khung trọn bộ theo bản vẽ</span>
 		</div>
 	</div>
 </section>
@@ -44,6 +52,21 @@ $profiles = get_term_by( 'slug', 'nhom-dinh-hinh', 'product_cat' );
 		<div><strong>🔩 Khoan &amp; taro</strong><span>Khoan lỗ theo vị trí, taro ren hai đầu</span></div>
 		<div><strong>🚚 Giao 24–48h</strong><span>Đóng gói chống trầy, giao toàn quốc</span></div>
 		<div><strong>📐 Tư vấn bản vẽ</strong><span>Gửi bản vẽ qua Zalo, báo giá trọn bộ</span></div>
+	</div>
+</section>
+
+<section class="section apps">
+	<div class="container">
+		<div class="section__head"><h2>Ứng dụng khung nhôm định hình</h2></div>
+		<p class="apps__lead">Một nơi cung cấp trọn bộ: thanh nhôm cắt sẵn, phụ kiện và tư vấn kết cấu cho mọi loại khung.</p>
+		<div class="apps__grid">
+			<?php foreach ( $apps as $app ) : ?>
+				<figure class="app-card">
+					<img src="<?php echo esc_url( $img . $app[0] . '.webp' ); ?>" alt="<?php echo esc_attr( $app[1] . ' bằng nhôm định hình' ); ?>" width="422" height="405" loading="lazy">
+					<figcaption><strong><?php echo esc_html( $app[1] ); ?></strong><span><?php echo esc_html( $app[2] ); ?></span></figcaption>
+				</figure>
+			<?php endforeach; ?>
+		</div>
 	</div>
 </section>
 

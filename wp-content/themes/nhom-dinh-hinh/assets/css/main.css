@@ -107,6 +107,28 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--c-primary);
 .hero-profile .ndh-metal { fill: url(#ndh-alu); }
 .hero-profile .ndh-cut { fill: var(--c-ink); }
 .hero__visual { position: relative; }
+.hero__hl { color: #fbbf24; }
+
+/* Banner: ghép 3 ảnh ứng dụng */
+.hero-mosaic { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: 1fr 1fr; gap: .75rem; height: 420px; }
+.hero-mosaic__item { position: relative; margin: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 20px 40px rgba(0,0,0,.35); }
+.hero-mosaic__item--0 { grid-row: 1 / 3; }
+.hero-mosaic__item img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s; }
+.hero-mosaic__item:hover img { transform: scale(1.04); }
+.hero-mosaic__item figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6rem .8rem .6rem; background: linear-gradient(transparent, rgba(15,23,42,.85)); color: #fff; font: 600 .88rem/1.2 var(--font); }
+.hero-mosaic .hero__badge { right: auto; left: -1rem; bottom: auto; top: 1.2rem; background: #fbbf24; border: 0; color: #111827; backdrop-filter: none; box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+
+/* Ứng dụng */
+.apps__lead { margin: -.5rem 0 1.5rem; color: var(--c-muted); }
+.apps__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+.app-card { margin: 0; overflow: hidden; border-radius: 14px; background: #fff; border: 1px solid var(--c-line); }
+.app-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; transition: transform .4s; }
+.app-card:hover img { transform: scale(1.04); }
+.app-card figcaption { position: relative; display: grid; gap: .2rem; padding: .9rem 1rem 1rem; border-top: 4px solid #fbbf24; background: #fff; }
+.app-card strong { font-size: 1.05rem; }
+.app-card span { color: var(--c-muted); font-size: .9rem; }
+@media (max-width: 900px) { .apps__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .apps__grid { grid-template-columns: 1fr 1fr; gap: .75rem; } .app-card span { display: none; } .app-card figcaption { padding: .6rem .7rem; } }
 .hero__badge { position: absolute; right: 6%; bottom: 4%; padding: .5rem .9rem; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #e2e8f0; font: 600 .82rem/1.3 var(--font); backdrop-filter: blur(4px); }
 
 /* USP -------------------------------------------------------------------- */
@@ -263,3 +285,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--c-primary);
 .steps__list strong { color: var(--c-ink); }
 .steps__list span { color: var(--c-muted); font-size: .92rem; }
 @media (max-width: 782px) { .steps__list { grid-template-columns: 1fr; } .hero__visual { display: none; } }
+
+/* Điện thoại: vẫn hiện khối ảnh banner, gọn hơn */
+@media (max-width: 900px) {
+	.hero__visual.hero-mosaic { display: grid; height: 260px; gap: .5rem; }
+	.hero-mosaic .hero__badge { left: .6rem; top: .6rem; font-size: .75rem; }
+	.hero-mosaic__item figcaption { font-size: .78rem; padding: 1.2rem .6rem .45rem; }
+}
