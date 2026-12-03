@@ -5,7 +5,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NDH_THEME_VERSION', '1.2.0' );
+define( 'NDH_THEME_VERSION', '1.2.1' );
 
 add_action( 'after_setup_theme', function () {
 	load_theme_textdomain( 'nhom-dinh-hinh', get_template_directory() . '/languages' );
